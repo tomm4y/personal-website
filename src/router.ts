@@ -36,11 +36,8 @@ export function initRoutes(): () => void {
   document.addEventListener('click', onClick);
   addEventListener('popstate', onPop);
 
-  // Old /#about links still work and get tidied up.
-  const legacy = `/${location.hash.slice(1)}`;
-  if (legacy in ROUTES) history.replaceState(null, '', legacy + location.search);
+  // Every visit starts at / (the inline script in index.html), so there's no section to jump to on load.
   sync();
-  if (location.pathname in ROUTES) document.fonts.ready.then(() => go(location.pathname, false));
 
   // Keep the address in step with the section in the middle of the screen.
   const ids = Object.entries(ROUTES);
