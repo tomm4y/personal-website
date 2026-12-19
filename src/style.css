@@ -44,7 +44,9 @@ section[id], footer[id] { scroll-margin-top: 64px; }
 .to-top:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @media (max-width: 640px) { .to-top { right: 16px; bottom: 16px; width: 44px; height: 44px; } }
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: radial-gradient(ellipse 75% 45% at 50% 108%, rgb(0 68 255 / .6), transparent 70%); }
-#trophy-mount { position: absolute; inset: 0; }
+/* Fixed over the whole screen so the trophy can follow you down the page (trophy.ts). It stays inside the hero's
+   stage, which keeps the name above it there and lets later content paint over it. */
+#trophy-mount { position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100svh; pointer-events: none; }
 #trophy-mount canvas { display: block; width: 100%; height: 100%; }
 .lockup { position: absolute; z-index: 1; top: 0; left: 0; margin: 0; display: flex; align-items: baseline; gap: .08em; width: max-content; white-space: nowrap; color: #fff; font-size: 400px; line-height: 1.08; transform-origin: 0 0; will-change: transform; }
 .emblem { width: .72em; height: .86em; }
@@ -88,6 +90,8 @@ section[id], footer[id] { scroll-margin-top: 64px; }
 .band-label { position: absolute; z-index: 3; left: 24px; bottom: 14px; font: 500 12px 'Red Hat Mono', monospace; letter-spacing: .12em; color: rgb(255 255 255 / .85); }
 
 .wrap { max-width: 1200px; margin: 0 auto; padding: 120px 24px 0; }
+/* Positioned so the sections paint over the fixed trophy canvas (it sits behind the text after the hero). */
+.wrap { position: relative; }
 .kinetic { width: max-content; margin: 0 0 32px; font: 700 clamp(72px, 17vw, 220px)/1.05 Antonio, sans-serif; }
 .kinetic h2 { margin: 0; font: inherit; }
 
@@ -114,7 +118,10 @@ section[id], footer[id] { scroll-margin-top: 64px; }
   80% { opacity: 1; }
   100% { left: 100%; opacity: 0; }
 }
-.card { position: relative; border-radius: 8px; border: 1px solid transparent; background: linear-gradient(#060b1a, #02040a) padding-box, linear-gradient(135deg, #f0f5fc, #1e325c 30%, #1e325c 70%, #94a8c7) border-box; transition: transform .12s, box-shadow .12s; }
+/* Cards are a little see-through so the trophy behind them glows through (Projects); --card-alpha: 1 is
+   solid. The chrome edge is drawn by ::before, since a see-through fill would show a border-box gradient behind it. */
+.card { --card-alpha: .72; position: relative; border-radius: 8px; border: 1px solid transparent; background: linear-gradient(rgb(6 11 26 / var(--card-alpha)), rgb(2 4 10 / var(--card-alpha))) padding-box; transition: transform .12s, box-shadow .12s; }
+.card::before { content: ''; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; background: linear-gradient(135deg, #f0f5fc, #1e325c 30%, #1e325c 70%, #94a8c7); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
 .card:hover { transform: translateY(-4px); box-shadow: 0 12px 48px rgb(0 68 255 / .45); }
 .feature { display: flex; flex-wrap: wrap; margin-bottom: 24px; }
 .shot { flex: 1 1 480px; min-height: 320px; display: grid; place-items: center; border-radius: 7px; background: radial-gradient(circle at 50% 100%, #0a2a8a, #060e24 70%); }

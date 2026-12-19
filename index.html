@@ -48,10 +48,11 @@
 
     <!-- data-perch marks spots a poro can sit on: data-perch-always always gets one, plus one random spot per group. data-perch-x is the horizontal range. -->
     <!-- .stage-label: the numbered label above each section title, like a tournament run of show. -->
-    <section id="about" class="wrap">
+    <!-- data-trophy: the trophy comes back in this section with that animation: assemble, explode, orbit or reform (trophy.ts). -->
+    <section id="about" class="wrap" data-trophy="assemble">
       <p class="stage-label"><b>01</b> / ABOUT</p>
       <div class="kinetic" data-perch="about" data-perch-always data-perch-x="0.7-0.92"><h2>ABOUT</h2></div>
-      <p class="lead">I’m a junior studying computer science at UT Dallas and full stack developer currently and love seing work being turned into real things.</p>
+      <p class="lead">cs ut dallas '28 and full stack developer. love turning cool ideas into cool things with cool designs B)</p>
       <div class="skills" data-perch="about" data-perch-x="0.6-0.9">
         <dl>
           <div><dt>Languages</dt><dd>[Python] · [Java] · [C++] · [JavaScript] · [TypeScript] · [HTML] · [CSS]</dd></div>
@@ -61,7 +62,7 @@
       </div>
     </section>
 
-    <section id="experience" class="wrap">
+    <section id="experience" class="wrap" data-trophy="orbit">
       <p class="stage-label"><b>02</b> / EXPERIENCE</p>
       <div class="kinetic" data-perch="experience" data-perch-always data-perch-x="0.7-0.92"><h2>EXPERIENCE</h2></div>
       <!-- One .role per job, newest first: company, dates and place on the left, role and details on the right. The job
@@ -100,7 +101,7 @@
       </ol>
     </section>
 
-    <section id="projects" class="wrap">
+    <section id="projects" class="wrap" data-trophy="explode">
       <p class="stage-label"><b>03</b> / PROJECTS</p>
       <div class="kinetic" data-perch="projects" data-perch-always data-perch-x="0.7-0.92"><h2>PROJECTS</h2></div>
       <article class="card feature" data-perch="projects" data-perch-x="0.62-0.9">
@@ -120,7 +121,7 @@
     </section>
   </main>
 
-  <footer id="contact" class="wrap">
+  <footer id="contact" class="wrap" data-trophy="reform">
     <p class="stage-label"><b>04</b> / LET’S CHAT</p>
     <div class="kinetic" data-perch="contact" data-perch-x="0.72-0.92"><h2>LET’S CHAT</h2></div>
     <p class="email">thomasle3210@gmail.com</p>

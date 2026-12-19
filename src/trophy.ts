@@ -10,6 +10,49 @@ const MODEL_URL: string | null = null;
 // Constant spin on top of the scroll-driven turn, in radians per second (0.6 ≈ one turn every 10 s).
 const SPIN_SPEED = 0.6;
 
+// The trophy's run down the page (desktop). After burning away in the hero it comes back at the same size, blurred
+// behind the text, in each section marked data-trophy in index.html, with that section's animation:
+//   "assemble" (About):      burns in from the bottom up while its pieces swing in and lock together.
+//   "explode"  (Projects):   moves to the middle and comes apart into an exploded view, every piece flung straight out.
+//   "orbit"    (Experience): in the middle, its cup shrinks away and its petals fly out into a flower facing you,
+//                            turning slowly.
+//   "reform"   (Let's Chat): its pieces lift up out of a fire line, lock together, flare, then it keeps glowing.
+// Positions are shares of the screen height from the top. A section takes over once its top passes enterAt and keeps
+// it, scrolling back up, until its top drops below backAt (or its bottom rises past LEAVE_AT). Between sections the
+// trophy goes back to whole and changes in place where it can, playing the next animation as it glides over (About,
+// Experience, Projects, and back from Let's Chat); otherwise it burns away over LEAVE_SECONDS and the next one starts
+// fresh. It never shows over the hero.
+// seconds is how long each animation plays; blur is in px (0 = sharp).
+type StopStyle = 'assemble' | 'explode' | 'orbit' | 'reform';
+const STOPS: Record<StopStyle, { seconds: number; enterAt: number; backAt: number; blur: number; middle?: boolean }> = {
+  assemble: { seconds: 2, enterAt: 0.15, backAt: 0.3, blur: 8 }, // enterAt waits for the video band to leave the screen
+  explode: { seconds: 0.9, enterAt: 0.45, backAt: 0.6, blur: 8, middle: true },
+  orbit: { seconds: 1.2, enterAt: 0.45, backAt: 0.6, blur: 8, middle: true },
+  reform: { seconds: 1.8, enterAt: 0.8, backAt: 0.95, blur: 8 },
+};
+const STYLES = Object.keys(STOPS) as StopStyle[];
+// How much of the bottom-up burn-in plays before the animation starts ("reform" has no burn-in).
+const POSE_AFTER: Record<StopStyle, number> = { assemble: 0.25, explode: 0.35, orbit: 0.45, reform: 0 };
+const REVEAL_SECONDS = 1.4; // the bottom-up burn-in
+const EXPLODE_OUT = 2.2; // Projects' exploded view (see "apart" in collectParts)
+const EXPLODE_UP = 0.4;
+const LEAVE_AT = 0.3;
+const LEAVE_SECONDS = 0.4;
+const OFFSCREEN = 0.22; // share of the trophy's width allowed off the right edge, to keep it clear of the text
+const BLUR_DIM = 0.55; // brightness at 8px of blur (less blur dims it less), so the text on top stays easy to read
+const FLARE_SECONDS = 1.4; // the flare once the pieces lock together ("assemble" gets a smaller, shorter one)
+const STAGGER = 0.3; // pieces set off up to this share of the animation late, so they don't all move as one
+// Experience's flower: a circle facing you around the middle of the screen. ORBIT_R is the big petals' ring (to their
+// middles) as a share of the screen height; smaller pieces sit on smaller rings inside it, down to ORBIT_INNER of it.
+// ORBIT_SPEED is radians per second, plus ORBIT_SCROLL radians per px you scroll.
+const ORBIT_R = 0.36;
+const ORBIT_INNER = 0.4;
+const ORBIT_PETAL = 0.6; // petal size in the flower (they're over half the trophy's height at full size)
+const ORBIT_SPEED = 0.25;
+const ORBIT_SCROLL = 0.0015;
+const ease = (t: number) => t * t * (3 - 2 * t);
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
 export const TROPHY_NAMES = Object.keys(TROPHIES) as TrophyName[];
 const isGem = (name: string) => /gem|jewel|crystal/i.test(name);
 
@@ -152,6 +195,10 @@ function createEmbers() {
       }
       for (const name of ['position', 'aLife', 'aSize']) geo.attributes[name].needsUpdate = true;
     },
+    // Moves every live ember up by dy (world units): the canvas is fixed, so this keeps them scrolling with the page.
+    shift(dy: number) {
+      for (let i = 0; i < EMBERS; i++) if (life[i] > 0) pos[i * 3 + 1] += dy;
+    },
     dispose() { geo.dispose(); material.dispose(); },
   };
 }
@@ -177,6 +224,54 @@ export interface Trophy {
   dispose(): void;
 }
 
+// One piece of the model (a top-level child) and how it moves in each animation.
+interface Part {
+  obj: THREE.Object3D; pos: THREE.Vector3; rot: THREE.Euler; quat: THREE.Quaternion; scale: THREE.Vector3; delay: number;
+  scatter: THREE.Vector3; rise: THREE.Vector3; spin: THREE.Vector3; apart: THREE.Vector3;
+  petal: boolean; cup: boolean; height: number; phase: number; ring: number; tip: THREE.Vector3;
+}
+
+function collectParts(obj: THREE.Object3D): Part[] {
+  obj.updateMatrixWorld(true);
+  const all = new THREE.Box3().setFromObject(obj);
+  const size = all.getSize(new THREE.Vector3());
+  const mid = all.getCenter(new THREE.Vector3());
+  const parts = obj.children.map((child) => {
+    const box = new THREE.Box3().setFromObject(child);
+    const center = box.getCenter(new THREE.Vector3());
+    const c = center.clone().sub(mid);
+    const r = Math.hypot(c.x, c.z);
+    const onAxis = r < size.x * 0.12;
+    const a = Math.random() * Math.PI * 2;
+    const rx = onAxis ? Math.cos(a) : c.x / r, rz = onAxis ? Math.sin(a) : c.z / r;
+    const out = size.x * (onAxis ? 0.1 : 0.6 + Math.random() * 0.6);
+    const drop = -size.y * (onAxis ? 0.12 : Math.random() * 0.15);
+    return {
+      obj: child, pos: child.position.clone(), rot: child.rotation.clone(), quat: child.quaternion.clone(),
+      scale: child.scale.clone(), delay: Math.random() * STAGGER,
+      // "assemble": side pieces swing in from around it at about their own height, middle ones slide up from a little
+      // lower. Nothing comes from above, so it reads bottom-up like the burn.
+      scatter: new THREE.Vector3(rx * out, drop, rz * out),
+      // "reform": a full trophy height down, so every piece starts below the fire line.
+      rise: new THREE.Vector3(rx * size.x * 0.15, -size.y * (1 + Math.random() * 0.3), rz * size.x * 0.15),
+      spin: new THREE.Vector3((Math.random() - 0.5) * 1.2, 0, (Math.random() - 0.5) * 1.2),
+      // "explode": straight out from the middle, side pieces sideways (EXPLODE_OUT) and everything spread up and down
+      // (EXPLODE_UP), as multiples of how far each piece already sits from the middle.
+      apart: new THREE.Vector3(onAxis ? 0 : c.x * EXPLODE_OUT, c.y * EXPLODE_UP, onAxis ? 0 : c.z * EXPLODE_OUT),
+      // "orbit": side pieces (the petals) only, evenly spaced by where they sit around the trophy, bigger ones further
+      // out. tip is the piece's middle in its own space: its holder's origin sits on the trophy's axis.
+      petal: !onAxis, cup: false, height: c.y, phase: Math.atan2(c.z, c.x), ring: box.getSize(new THREE.Vector3()).length(),
+      tip: child.worldToLocal(center.clone()),
+    };
+  });
+  const biggest = Math.max(1e-6, ...parts.filter((part) => part.petal).map((part) => part.ring));
+  // The cup: the highest piece on the axis. "orbit" hides it so the petals read as a flower.
+  const middle = parts.filter((part) => !part.petal).sort((a, b) => b.height - a.height);
+  if (middle[0]) middle[0].cup = true;
+  for (const part of parts) part.ring = ORBIT_INNER + (1 - ORBIT_INNER) * (part.ring / biggest);
+  return parts;
+}
+
 export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
   let renderer: THREE.WebGLRenderer;
   try {
@@ -186,7 +281,10 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
   }
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.9;
+  // The mount is fixed over the whole screen (style.css) so the trophy can follow you down the page; the stage it
+  // sits in still sets its stacking, so the name stays on top in the hero and later content paints over it.
   mount.append(renderer.domElement);
+  const stage = mount.parentElement ?? mount;
 
   const scene = new THREE.Scene();
   const env = streakEnvironment(renderer);
@@ -198,20 +296,28 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
   camera.position.set(0, 2, 10);
   camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
 
   const pivot = new THREE.Group();
   const embers = createEmbers();
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
-    map: glowTexture(), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-  }));
-  glow.renderOrder = 2;
-  scene.add(pivot, embers.points, glow);
+  const glowMap = glowTexture();
+  const makeGlow = () => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+      map: glowMap, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    }));
+    mesh.renderOrder = 2;
+    return mesh;
+  };
+  const glow = makeGlow(); // the fire line it stands in
+  const fx = makeGlow(); // a burn line sweeping up, or the flare
+  scene.add(pivot, embers.points, glow, fx);
 
   // The model sits in the pivot with its top at y = 0 and a height of 1.
   let current = initial;
   let model: THREE.Object3D | null = null;
   let width = 0.55;
   let samples: Float32Array = new Float32Array(0);
+  let parts: Part[] = [];
   let disposed = false;
 
   const show = (obj: THREE.Object3D) => {
@@ -219,6 +325,8 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
       pivot.remove(model);
       model.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     }
+    parts = collectParts(obj);
+    posed = -1;
     const box = new THREE.Box3().setFromObject(obj);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
@@ -231,6 +339,70 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
     samples = sampleSurface(wrap, 4000);
     model = wrap;
     pivot.add(wrap);
+  };
+
+  // Puts every piece where it is at point p (0 = start, 1 = end) of a style's animation. "explode" and "orbit" keep
+  // moving while held, so they're set every frame.
+  let posed = -1;
+  let posedStyle: StopStyle = 'assemble';
+  const orbit = { c: new THREE.Vector3(), r: 0, turn: 0 };
+  const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  const camUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const q = new THREE.Vector3();
+  const tipNow = new THREE.Vector3();
+  const face = new THREE.Quaternion();
+  const twist = new THREE.Quaternion();
+  const parentTurn = new THREE.Quaternion();
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const pose = (style: StopStyle, p: number, time: number) => {
+    const moving = style === 'explode' || style === 'orbit';
+    if (!moving && p === posed && style === posedStyle) return;
+    posed = p;
+    posedStyle = style;
+    for (const part of parts) {
+      const { obj } = part;
+      const e = ease(clamp01((p - part.delay) / (1 - STAGGER)));
+      obj.visible = true;
+      if (style === 'assemble' || style === 'reform') {
+        const off = 1 - e;
+        const turn = style === 'assemble' ? 0.6 : 0.4;
+        obj.scale.copy(part.scale);
+        obj.position.copy(part.pos).addScaledVector(style === 'assemble' ? part.scatter : part.rise, off);
+        obj.rotation.set(part.rot.x + part.spin.x * off * turn, part.rot.y, part.rot.z + part.spin.z * off * turn);
+      } else if (style === 'explode') {
+        // All together, then breathing a little while held apart.
+        obj.scale.copy(part.scale);
+        obj.position.copy(part.pos).addScaledVector(part.apart, ease(p) * (1 + 0.06 * Math.sin(time / 800)));
+        obj.rotation.copy(part.rot);
+      } else if (part.cup) {
+        // Shrinks away around its own middle as the petals open.
+        const k = 1 - e;
+        obj.visible = k > 0.001;
+        obj.rotation.copy(part.rot);
+        obj.scale.copy(part.scale).multiplyScalar(Math.max(k, 0.001));
+        obj.position.copy(part.pos).addScaledVector(tipNow.copy(part.tip).multiply(part.scale).applyQuaternion(part.quat), 1 - k);
+      } else if (!part.petal || e === 0) {
+        obj.scale.copy(part.scale);
+        obj.position.copy(part.pos);
+        obj.rotation.copy(part.rot);
+      } else if (obj.parent) {
+        // A petal: flat to the screen and pointing out from the middle like a flower, with a slight flutter. Worked
+        // out in world space, so it doesn't turn with the trophy, then taken into its parent's space.
+        const a = part.phase + orbit.turn;
+        const r = orbit.r * part.ring;
+        face.copy(camera.quaternion)
+          .multiply(twist.setFromAxisAngle(zAxis, a - Math.PI / 2))
+          .multiply(twist.setFromAxisAngle(yAxis, Math.sin(time / 900 + part.phase * 3) * 0.25));
+        face.premultiply(obj.parent.getWorldQuaternion(parentTurn).invert());
+        obj.quaternion.slerpQuaternions(part.quat, face, e);
+        obj.scale.copy(part.scale).multiplyScalar(1 + (ORBIT_PETAL - 1) * e);
+        q.copy(orbit.c).addScaledVector(camRight, Math.cos(a) * r).addScaledVector(camUp, Math.sin(a) * r);
+        obj.parent.worldToLocal(q);
+        q.sub(tipNow.copy(part.tip).multiply(obj.scale).applyQuaternion(obj.quaternion));
+        obj.position.lerpVectors(part.pos, q, e);
+      }
+    }
   };
 
   const setVariant = (name: TrophyName) => {
@@ -287,6 +459,36 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
     }
   };
 
+  // Fits the trophy (top at topPx, heightPx tall, centred on cx; screen px) and returns its world scale.
+  const place = (cx: number, topPx: number, heightPx: number, midY = topPx + heightPx / 2) => {
+    const top = worldAt(cx, topPx);
+    const s = ((worldAt(view.w / 2 + (heightPx * width) / 2, midY).x - worldAt(view.w / 2, midY).x) * 2) / width;
+    pivot.scale.setScalar(s);
+    pivot.position.set(top.x, top.y, 0);
+    return s;
+  };
+
+  type Stop = { el: HTMLElement; style: StopStyle };
+  const stops: Stop[] = [...document.querySelectorAll<HTMLElement>('[data-trophy]')].map((el) => {
+    const style = el.dataset.trophy as StopStyle;
+    return { el, style: STYLES.includes(style) ? style : 'assemble' };
+  });
+
+  // The trophy after the hero: one section's at a time. reveal is its bottom-up burn-in (1 = done), pose how far its
+  // animation has played, away how far it has burned out (1 = gone), cx where it is across the screen (px).
+  const cur = { stop: null as Stop | null, reveal: 0, pose: 0, away: 0, cx: 0, since: 0, locked: false, lockedAt: -Infinity };
+  const begin = (st: Stop, cx: number, time: number) => {
+    Object.assign(cur, { stop: st, reveal: st.style === 'reform' ? 1 : 0, pose: 0, away: 0, cx, since: time, locked: false });
+  };
+  // "explode" and "orbit" start from the whole trophy and can play backwards to it; "assemble" and "reform" end whole.
+  const startsWhole = (style: StopStyle) => style === 'explode' || style === 'orbit';
+  // Whether the trophy can change from what's showing into st without burning away. "reform" always plays fresh.
+  const canMorph = (st: Stop) => {
+    const from = cur.stop;
+    if (!from || cur.away > 0 || cur.reveal < 1 || st.style === 'reform') return false;
+    return startsWhole(from.style) || cur.pose >= 1;
+  };
+
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const target = () => {
     const max = document.documentElement.scrollHeight - innerHeight;
@@ -295,6 +497,9 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
   let angle = target();
   let spin = 0;
   let last = 0;
+  let lastStageTop = NaN;
+  let blur = 0;
+  let filter = '';
 
   // Always full sharpness at the screen's own pixel ratio (phones included); no dropping resolution on slow frames.
   const ratio = devicePixelRatio;
@@ -303,27 +508,9 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
     const dt = Math.min((time - last) / 1000, 0.1);
     last = time;
     const { w, h } = view;
+    const calm = still.matches;
 
-    // Size: the cup fills the lower screen on wide screens; the whole trophy fits on narrow ones.
-    const avail = Math.max(h - hero.top, 100);
-    // Desktop: the whole trophy, as tall as the screen allows, in the right-hand column.
-    const sidePx = Math.min((h - hero.top - 32) / 0.93, (w - hero.cx) * 2 * 0.9 / width) * width;
-    const widthPx = hero.side ? sidePx : w < 700 ? w * 0.9 : Math.min(w * 0.72, (avail / 0.5) * width);
-    const cutPx = Math.min(h - 24, hero.top + (widthPx / width) * 0.93);
-    const cx = hero.side ? hero.cx : w / 2;
-    const top = worldAt(cx, hero.top);
-    const cut = worldAt(cx, cutPx);
-    const midY = (hero.top + cutPx) / 2;
-    const s = ((worldAt(w / 2 + widthPx / 2, midY).x - worldAt(w / 2, midY).x) * 2) / width;
-    pivot.scale.setScalar(s);
-    pivot.position.set(top.x, top.y, 0);
-
-    const ceiling = top.y + 0.12 * s;
-    burn.uSize.value = s;
-    burn.uCut.value = THREE.MathUtils.lerp(cut.y, ceiling, hero.burn);
-    burn.uTop.value = THREE.MathUtils.lerp(cut.y, ceiling, hero.reveal);
-
-    if (still.matches) {
+    if (calm) {
       angle = target();
       pivot.rotation.y = angle;
     } else {
@@ -331,22 +518,188 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
       spin += SPIN_SPEED * dt;
       pivot.rotation.y = angle + spin + Math.sin(time / 1800) * THREE.MathUtils.degToRad(4);
       burn.uTime.value = time / 1000;
-      const band = 0.05 * s;
-      const visible = burn.uTop.value - burn.uCut.value > band;
-      if (visible) {
-        const burning = hero.burn > 0 && hero.burn < 1;
-        emit(burn.uCut.value, burn.uCut.value + band, dt * (burning ? 700 : 140), s);
-        if (hero.reveal < 1) emit(burn.uTop.value - band, burn.uTop.value, dt * 400, s);
+    }
+
+    // Where the hero ends on screen (its bottom edge; at or above 0 once it has scrolled away).
+    const heroEdge = stage.getBoundingClientRect().bottom;
+    // The trophy's size and height after the hero: the hero's own. On the side it sits just right of the text column.
+    const H = Math.min((h - hero.top - 32) / 0.93, (w - hero.cx) * 2 * 0.9 / width);
+    const W = H * width;
+    const textRight = (stops[0]?.el.getBoundingClientRect().right ?? w) - 24; // .wrap's side padding
+    const sideCx = Math.min(textRight + 24 + W / 2, w - W / 2 + OFFSCREEN * W);
+    const spot = (st: Stop) => (STOPS[st.style].middle ? w / 2 : sideCx);
+    const glide = (to: number) => {
+      cur.cx = calm || Math.abs(to - cur.cx) < 2 ? to : cur.cx + (to - cur.cx) * (1 - Math.pow(0.85, dt * 60));
+    };
+
+    // Which section wants the trophy: the last one reached (the current one holds on until backAt).
+    let want: Stop | null = null;
+    if (hero.side && hero.burn >= 1 && heroEdge <= 0) {
+      const atEnd = scrollY >= document.documentElement.scrollHeight - innerHeight - 2;
+      for (let i = 0; i < stops.length; i++) {
+        const st = stops[i];
+        const r = st.el.getBoundingClientRect();
+        const line = (st === cur.stop ? STOPS[st.style].backAt : STOPS[st.style].enterAt) * h;
+        if ((r.top < line || (atEnd && i === stops.length - 1)) && r.bottom > LEAVE_AT * h) want = st;
       }
     }
-    embers.step(dt, time / 1000, s);
 
-    const flame = hero.reveal > 0 && burn.uCut.value < ceiling ? Math.min(1, hero.reveal * 4) * (1 - hero.burn) : 0;
-    glow.visible = flame > 0;
-    glow.position.set(pivot.position.x, burn.uCut.value, 0);
-    glow.scale.set(width * s * 1.3, 0.22 * s, 1);
-    glow.material.opacity = flame * (0.75 + 0.1 * Math.sin(time / 90) * Math.sin(time / 37));
+    if (hero.burn < 1 || !hero.side) {
+      cur.stop = null; // the hero has it: every section starts fresh on the way down
+    } else if (!cur.stop) {
+      if (want) begin(want, spot(want), time);
+    } else if (cur.stop === want) {
+      // Staying: un-burn if it had started to leave, burn in, play, and glide into place while it does.
+      const { style } = cur.stop;
+      cur.away = calm ? 0 : Math.max(0, cur.away - dt / LEAVE_SECONDS);
+      glide(spot(cur.stop));
+      cur.reveal = calm ? 1 : Math.min(1, cur.reveal + dt / REVEAL_SECONDS);
+      if (calm) cur.pose = 1;
+      else if (cur.reveal >= POSE_AFTER[style]) cur.pose = Math.min(1, cur.pose + dt / STOPS[style].seconds);
+    } else if (want && canMorph(want)) {
+      // Change in place: play back to the whole trophy, then hand over (the next one glides over as it plays).
+      const { style } = cur.stop;
+      if (startsWhole(style) && cur.pose > 0 && !calm) cur.pose = Math.max(0, cur.pose - dt / (STOPS[style].seconds * 0.6));
+      else {
+        cur.stop = want;
+        cur.pose = startsWhole(want.style) ? 0 : 1; // back to "assemble": shown whole, no replay
+        cur.locked = true;
+      }
+    } else {
+      // Burn away, then the next one starts fresh.
+      cur.away = calm ? 1 : Math.min(1, cur.away + dt / LEAVE_SECONDS);
+      if (cur.away >= 1) {
+        cur.stop = null;
+        if (want) begin(want, spot(want), time);
+      }
+    }
 
+    const inHero = hero.burn < 1;
+    pivot.visible = inHero || cur.stop !== null;
+    glow.visible = fx.visible = false;
+    let blurTo = 0;
+
+    if (inHero) {
+      // The hero, as before, but in screen px: the stage scrolls away at the end while the canvas stays put.
+      const stageTop = stage.getBoundingClientRect().top;
+      // Embers float in world space: once the stage scrolls, move them with it.
+      if (!Number.isNaN(lastStageTop) && stageTop !== lastStageTop) {
+        embers.shift((lastStageTop - stageTop) * (worldAt(w / 2, h / 2).y - worldAt(w / 2, h / 2 + 1).y));
+      }
+      lastStageTop = stageTop;
+      const avail = Math.max(h - hero.top, 100);
+      // Desktop: the whole trophy, as tall as the screen allows, in the right-hand column.
+      const sidePx = Math.min((h - hero.top - 32) / 0.93, (w - hero.cx) * 2 * 0.9 / width) * width;
+      const widthPx = hero.side ? sidePx : w < 700 ? w * 0.9 : Math.min(w * 0.72, (avail / 0.5) * width);
+      const cutPx = stageTop + Math.min(h - 24, hero.top + (widthPx / width) * 0.93);
+      const cx = hero.side ? hero.cx : w / 2;
+      const s = place(cx, stageTop + hero.top, widthPx / width, (stageTop + hero.top + cutPx) / 2);
+      const cut = worldAt(cx, cutPx);
+      pose('assemble', 1, time);
+
+      const ceiling = pivot.position.y + 0.12 * s;
+      burn.uSize.value = s;
+      burn.uCut.value = THREE.MathUtils.lerp(cut.y, ceiling, hero.burn);
+      burn.uTop.value = THREE.MathUtils.lerp(cut.y, ceiling, hero.reveal);
+
+      if (!calm) {
+        const band = 0.05 * s;
+        if (burn.uTop.value - burn.uCut.value > band) {
+          const burning = hero.burn > 0 && hero.burn < 1;
+          emit(burn.uCut.value, burn.uCut.value + band, dt * (burning ? 700 : 140), s);
+          if (hero.reveal < 1) emit(burn.uTop.value - band, burn.uTop.value, dt * 400, s);
+        }
+      }
+      const flame = hero.reveal > 0 && burn.uCut.value < ceiling ? Math.min(1, hero.reveal * 4) * (1 - hero.burn) : 0;
+      glow.visible = flame > 0;
+      glow.position.set(pivot.position.x, burn.uCut.value, 0);
+      glow.scale.set(width * s * 1.3, 0.22 * s, 1);
+      glow.material.opacity = flame * (0.75 + 0.1 * Math.sin(time / 90) * Math.sin(time / 37));
+    } else {
+      lastStageTop = NaN;
+    }
+
+    if (!inHero && cur.stop) {
+      const { style } = cur.stop;
+      const reform = style === 'reform';
+      const away = ease(cur.away);
+      const cutPx = Math.min(h - 24, hero.top + H * 0.93);
+      const s = place(cur.cx, hero.top, H, (hero.top + cutPx) / 2);
+      const cutY = worldAt(cur.cx, cutPx).y;
+      const topY = worldAt(cur.cx, -0.1 * h).y;
+      const ceiling = pivot.position.y + 0.12 * s;
+
+      if (style === 'orbit') {
+        const c = worldAt(w / 2, h / 2);
+        orbit.c.set(c.x, c.y, 0);
+        orbit.r = (worldAt(w / 2 + ORBIT_R * h, h / 2).x - c.x);
+        orbit.turn = calm ? 0 : time / 1000 * ORBIT_SPEED + scrollY * ORBIT_SCROLL;
+        pivot.updateMatrixWorld(true);
+      }
+      pose(style, cur.pose, calm ? 0 : time);
+
+      // Burns in from the bottom up to its top, then nothing above is cut (petals fly up there); burns out bottom-up.
+      burn.uSize.value = s;
+      burn.uTop.value = cur.reveal < 1 ? THREE.MathUtils.lerp(cutY, ceiling, ease(cur.reveal)) : topY;
+      burn.uCut.value = THREE.MathUtils.lerp(cutY, topY, away);
+      // Scrolling back up: cut it off along the hero's bottom edge so it never shows over the hero.
+      if (heroEdge > 0) burn.uTop.value = Math.min(burn.uTop.value, worldAt(cur.cx, heroEdge).y);
+      const rising = reform && cur.pose < 1;
+
+      if (!calm) {
+        const band = 0.05 * s;
+        if (burn.uTop.value - burn.uCut.value > band) {
+          emit(burn.uCut.value, burn.uCut.value + band, dt * (cur.away > 0 ? 700 : rising ? 500 : 140), s);
+        }
+        if (cur.reveal < 1) emit(burn.uTop.value - band, burn.uTop.value, dt * 400, s);
+        if ((style === 'assemble' || reform) && cur.pose >= 1 && !cur.locked) {
+          cur.locked = true;
+          cur.lockedAt = time;
+          emit(cutY, ceiling, reform ? 260 : 90, s);
+        }
+        if (reform && cur.pose >= 1 && cur.away === 0) emit(cutY, ceiling, dt * 30, s); // keeps glowing at the end
+        // Orbiting petals leave a trail of embers.
+        if (style === 'orbit' && cur.pose > 0 && cur.away === 0) {
+          pivot.updateMatrixWorld(true);
+          for (const part of parts) {
+            if (!part.petal || Math.random() > dt * 3) continue;
+            part.obj.localToWorld(q.copy(part.tip));
+            embers.spawn(q.x, q.y, q.z, s);
+          }
+        }
+      }
+
+      // The fire line it stands in, as in the hero; hotter while "reform" pieces rise through it.
+      const flicker = 0.75 + 0.1 * Math.sin(time / 90) * Math.sin(time / 37);
+      const flame = Math.min(1, (time - cur.since) / 250) * (1 - away) * (rising ? 1 : flicker);
+      glow.visible = flame > 0 && burn.uCut.value < Math.min(ceiling, burn.uTop.value);
+      glow.position.set(pivot.position.x, burn.uCut.value, 0);
+      glow.scale.set(width * s * 1.3, 0.22 * s, 1);
+      glow.material.opacity = flame;
+
+      const flare = cur.locked ? 1 - (time - cur.lockedAt) / (FLARE_SECONDS * (reform ? 1000 : 600)) : 0;
+      if (flare > 0) {
+        fx.visible = true;
+        fx.position.set(pivot.position.x, pivot.position.y - 0.5 * s, 0);
+        fx.scale.set(width * s * (reform ? 3.2 : 2.2), (reform ? 1.1 : 0.8) * s, 1);
+        fx.material.opacity = flare * flare * (reform ? 1 : 0.5);
+      } else if (cur.reveal < 1) {
+        fx.visible = true;
+        fx.position.set(pivot.position.x, burn.uTop.value, 0);
+        fx.scale.set(width * s * 1.3, 0.22 * s, 1);
+        fx.material.opacity = Math.sin(Math.PI * cur.reveal) * 0.8;
+      }
+
+      blurTo = STOPS[style].blur;
+    }
+
+    // Sharp in the hero, blurred (and a little darker) behind the sections.
+    blur = calm ? blurTo : blur + (blurTo - blur) * (1 - Math.pow(0.88, dt * 60));
+    const dim = 1 - (1 - BLUR_DIM) * Math.min(1, blur / 8);
+    const nextFilter = blur > 0.1 ? `blur(${blur.toFixed(1)}px) brightness(${dim.toFixed(2)})` : '';
+    if (nextFilter !== filter) renderer.domElement.style.filter = filter = nextFilter;
+
+    embers.step(dt, time / 1000, pivot.scale.x);
     renderer.render(scene, camera);
   };
 
@@ -363,10 +716,22 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
   });
   resize.observe(mount);
 
-  const visibility = new IntersectionObserver(([entry]) => {
-    renderer.setAnimationLoop(entry.isIntersecting ? render : null);
-  });
-  visibility.observe(mount);
+  // Render only while the hero or a trophy section is near the screen; clear the canvas when stopping so nothing freezes on it.
+  const near = new Set<Element>();
+  const visibility = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) near.add(entry.target);
+      else near.delete(entry.target);
+    }
+    if (near.size) {
+      renderer.setAnimationLoop(render);
+    } else {
+      renderer.setAnimationLoop(null);
+      renderer.clear();
+    }
+  }, { rootMargin: '50% 0px' });
+  visibility.observe(stage);
+  stops.forEach((st) => visibility.observe(st.el));
 
   return {
     variant: () => current,
@@ -378,9 +743,8 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
       visibility.disconnect();
       model?.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
       embers.dispose();
-      glow.geometry.dispose();
-      glow.material.map?.dispose();
-      glow.material.dispose();
+      for (const g of [glow, fx]) { g.geometry.dispose(); g.material.dispose(); }
+      glowMap.dispose();
       metal.dispose();
       gem.dispose();
       env.dispose();
