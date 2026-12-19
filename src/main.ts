@@ -6,6 +6,8 @@ import { initBand } from './band';
 import { sparks } from './pixelfx';
 import { mountTrophy, TROPHY_NAMES } from './trophy';
 import type { TrophyName } from './trophies';
+import { inject } from '@vercel/analytics';
+inject();
 
 const DEFAULT_TROPHY: TrophyName = 'petal';
 const asked = new URLSearchParams(location.search).get('trophy');
