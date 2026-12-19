@@ -9,14 +9,14 @@
   <style>html { background: #000; } html.loading { overflow: hidden; } #loader { position: fixed; inset: 0; z-index: 100; background: #000; } #loader canvas { display: block; width: 100%; height: 100%; }</style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@700&family=Red+Hat+Mono:wght@500&family=Titillium+Web:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@700&family=Red+Hat+Mono:wght@500&family=Barlow:wght@400;600&display=swap">
 </head>
 <body>
   <div id="loader" aria-hidden="true"></div>
   <header class="bar">
     <a href="/" class="brand" aria-label="Thomas Le, home"><img src="/icons/logo.png" alt="" width="44" height="44"></a>
     <p class="tagline">Worlds 2026 inspired site &amp; WIP :D</p>
-    <nav aria-label="Main"><a href="/about">About</a><a href="/projects">Projects</a><a href="/contact">Contact</a></nav>
+    <nav aria-label="Main"><a href="/about">About</a><a href="/experience">Experience</a><a href="/projects">Projects</a><a href="/contact">Contact</a></nav>
   </header>
 
   <main>
@@ -36,22 +36,72 @@
       </div>
     </section>
 
-    <div class="band" aria-hidden="true"><div class="band-track"><span>BUILT WITH ◆ TYPESCRIPT ◆ THREE.JS ◆ WEBGL ◆ GLSL ◆ GLTF ◆ MESHOPT ◆ CANVAS 2D ◆ </span><span>BUILT WITH ◆ TYPESCRIPT ◆ THREE.JS ◆ WEBGL ◆ GLSL ◆ GLTF ◆ MESHOPT ◆ CANVAS 2D ◆ </span></div></div>
+    <!-- The band: a muted, looping clip from Riot's Worlds 2026 "Know My Name" music video, tinted blue with scanlines.
+         band.ts plays it only while it's on screen. Change the label text freely. -->
+    <div class="band" aria-hidden="true">
+      <video class="band-video" muted loop playsinline preload="none" poster="/band/worlds.jpg">
+        <source src="/band/worlds.webm" type="video/webm">
+        <source src="/band/worlds.mp4" type="video/mp4">
+      </video>
+      <span class="band-label">WORLDS 2026 — KNOW MY NAME</span>
+    </div>
 
     <!-- data-perch marks spots a poro can sit on: data-perch-always always gets one, plus one random spot per group. data-perch-x is the horizontal range. -->
+    <!-- .stage-label: the numbered label above each section title, like a tournament run of show. -->
     <section id="about" class="wrap">
+      <p class="stage-label"><b>01</b> / ABOUT</p>
       <div class="kinetic" data-perch="about" data-perch-always data-perch-x="0.7-0.92"><h2>ABOUT</h2></div>
-      <p class="lead">I’m a junior studying computer science at UT Dallas and full stack developer currently.</p>
+      <p class="lead">I’m a junior studying computer science at UT Dallas and full stack developer currently and love seing work being turned into real things.</p>
       <div class="skills" data-perch="about" data-perch-x="0.6-0.9">
         <dl>
-          <div><dt>Languages</dt><dd>TypeScript · [Language] · [Language]</dd></div>
-          <div><dt>Frameworks and tools</dt><dd>Three.js · [Framework] · [Tool]</dd></div>
+          <div><dt>Languages</dt><dd>[Python] · [Java] · [C++] · [JavaScript] · [TypeScript] · [HTML] · [CSS]</dd></div>
+          <div><dt>Frameworks and tools</dt><dd>[React] · [Node] · [Express] · [PostgreSQL] · [Firebase] · [Docker] · [AWS Lambda] · [Vercel] · [DigitalOcean] · [Postman]</dd></div>
           <div><dt>Games currently playing</dt><dd>[League Of Legends] · [Honkai: Star Rail]</dd></div>
         </dl>
       </div>
     </section>
 
+    <section id="experience" class="wrap">
+      <p class="stage-label"><b>02</b> / EXPERIENCE</p>
+      <div class="kinetic" data-perch="experience" data-perch-always data-perch-x="0.7-0.92"><h2>EXPERIENCE</h2></div>
+      <!-- One .role per job, newest first: company, dates and place on the left, role and details on the right. The job
+           you're in now keeps class="role current" (shows a LIVE tag); take "current" off once you've left. Copy a whole
+           <li class="role"> block to add another. -->
+      <ol class="timeline">
+        <li class="role current" data-perch="experience" data-perch-x="0.6-0.9">
+          <div class="org">
+            <p class="company">ACM UTD</p>
+            <p class="when">[DEC 2026] — PRESENT<span class="where">RICHARDSON, TX</span></p>
+          </div>
+          <div>
+            <h3>PROJECT LEAD</h3>
+            <ul>
+              <li>[Leading development of Nexus.]</li>
+              <li>[Managing project workflow, system architecture, deployment, and implementation.]</li>
+              <li>[Oversee system design, sprint planning, and team coordination while ensuring scalability and maintainability.]</li>
+            </ul>
+            <p class="tag">[SYSTEM DESIGN] · [SPRINT PLANNING] · [DEPLOYMENT]</p>
+          </div>
+        </li>
+        <li class="role" data-perch="experience" data-perch-x="0.6-0.9">
+          <div class="org">
+            <p class="company">ACM UTD</p>
+            <p class="when">[DEC 2024] — [DEC 2026]<span class="where">RICHARDSON, TX</span></p>
+          </div>
+          <div>
+            <h3>FULL STACK DEVELOPER</h3>
+            <ul>
+              <li>[Built an onboarding Discord bot, deployed on DigitalOcean, that automates course-specific channel access using the Discord API and Firebase Cloud Functions for scalable student onboarding.]</li>
+              <li>[Developed an Express.js backend for Discord OAuth2 account linking, storing user information in Firestore and syncing access state with the onboarding bot.]</li>
+            </ul>
+            <p class="tag">[DISCORD API] · [FIREBASE] · [EXPRESS] · [FIRESTORE] · [DIGITALOCEAN] · [PLAYWRIGHT] · [AWS LAMBDA]</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
     <section id="projects" class="wrap">
+      <p class="stage-label"><b>03</b> / PROJECTS</p>
       <div class="kinetic" data-perch="projects" data-perch-always data-perch-x="0.7-0.92"><h2>PROJECTS</h2></div>
       <article class="card feature" data-perch="projects" data-perch-x="0.62-0.9">
         <div class="shot">Featured project screenshot</div>
@@ -71,14 +121,16 @@
   </main>
 
   <footer id="contact" class="wrap">
-    <div class="kinetic" data-perch="contact" data-perch-x="0.72-0.92"><h2>LET’S TALK</h2></div>
+    <p class="stage-label"><b>04</b> / LET’S CHAT</p>
+    <div class="kinetic" data-perch="contact" data-perch-x="0.72-0.92"><h2>LET’S CHAT</h2></div>
     <p class="email">thomasle3210@gmail.com</p>
     <div class="actions"><a class="btn" href="https://github.com/tomm4y/" target="_blank" rel="noopener">GitHub</a><a class="btn" href="https://www.linkedin.com/in/thomas-le3/" target="_blank" rel="noopener">LinkedIn</a></div>
     <p class="legal">Not affiliated with or endorsed by Riot Games. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
     <p class="legal legal-link"> <a href="https://www.riotgames.com/en/legal" target="_blank" rel="noopener">Riot’s Legal Jibber Jabber policy.</a></p>
+    <p class="legal legal-link">Band footage from Riot Games’ Worlds 2026 “Know My Name” music video.</p>
   </footer>
 
-  <!-- Back to the top: shown on /about, /projects and /contact (router.ts), works like the logo link. -->
+  <!-- Back to the top: shown on /about, /experience, /projects and /contact (router.ts), works like the logo link. -->
   <a href="/" class="to-top" aria-label="Back to the top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></a>
 
   <script type="module" src="/src/main.ts"></script>

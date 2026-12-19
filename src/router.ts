@@ -5,7 +5,7 @@ function smoothScrollTo(target: HTMLElement | number, smooth: boolean): void {
   else target.scrollIntoView({ behavior });
 }
 
-const ROUTES: Record<string, string> = { '/about': 'about', '/projects': 'projects', '/contact': 'contact' };
+const ROUTES: Record<string, string> = { '/about': 'about', '/experience': 'experience', '/projects': 'projects', '/contact': 'contact' };
 
 export function initRoutes(): () => void {
   const still = matchMedia('(prefers-reduced-motion: reduce)');

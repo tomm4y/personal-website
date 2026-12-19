@@ -1,5 +1,5 @@
 // Pixel-art bursts of pink hearts and white sparkles, drawn on a fixed 2D overlay. Positions are in viewport px.
-interface Bit { x: number; y: number; vx: number; vy: number; life: number; span: number; unit: number; heart: boolean; twinkle: number }
+interface Bit { x: number; y: number; vx: number; vy: number; life: number; span: number; unit: number; heart: boolean; twinkle: number; color: string; shape: string[] }
 
 export interface BurstOptions { hearts?: number; sparkles?: number; speed?: number; unit?: number }
 
@@ -7,6 +7,10 @@ const PINK = '#f280e9';
 const HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
 const SPARKLE = ['.X.', 'XXX', '.X.'];
 const GRID = 3;
+// Click sparks: the site's blues and white, as single pixels and little plus signs.
+const SPARK_COLORS = ['#ffffff', '#ffffff', '#9fb6ff', '#4d7bff', '#0044ff'];
+const SPARK_COUNT = 14; // pixels per click
+const SPARK_SPEED = 300; // px per second at launch
 const bits: Bit[] = [];
 let canvas: HTMLCanvasElement | null = null;
 let ctx: CanvasRenderingContext2D | null = null;
@@ -21,8 +25,8 @@ function fit() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
-export function burst(x: number, y: number, { hearts = 26, sparkles = 18, speed = 480, unit = 3 }: BurstOptions = {}): void {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+function ensure(): boolean {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
   if (!canvas) {
     canvas = document.createElement('canvas');
     canvas.className = 'fx-layer fx-pixels';
@@ -32,16 +36,35 @@ export function burst(x: number, y: number, { hearts = 26, sparkles = 18, speed 
     addEventListener('resize', fit);
     fit();
   }
-  const add = (heart: boolean, v: number, span: number, size: number) => {
-    const a = Math.random() * Math.PI * 2;
-    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: span, span, unit: size, heart, twinkle: Math.random() * 6 });
-  };
-  for (let i = 0; i < hearts; i++) add(true, speed * (0.3 + Math.random() * 0.7), 0.7 + Math.random() * 0.6, unit * (Math.random() < 0.3 ? 2 : 1));
-  for (let i = 0; i < sparkles; i++) add(false, speed * (0.15 + Math.random() * 0.5), 0.5 + Math.random() * 0.7, unit);
-  if (!frame) {
-    last = performance.now();
-    frame = requestAnimationFrame(tick);
+  return true;
+}
+
+function add(x: number, y: number, v: number, span: number, unit: number, heart: boolean, color: string, shape: string[]) {
+  const a = Math.random() * Math.PI * 2;
+  bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: span, span, unit, heart, twinkle: Math.random() * 6, color, shape });
+}
+
+function start() {
+  if (frame) return;
+  last = performance.now();
+  frame = requestAnimationFrame(tick);
+}
+
+export function burst(x: number, y: number, { hearts = 26, sparkles = 18, speed = 480, unit = 3 }: BurstOptions = {}): void {
+  if (!ensure()) return;
+  for (let i = 0; i < hearts; i++) add(x, y, speed * (0.3 + Math.random() * 0.7), 0.7 + Math.random() * 0.6, unit * (Math.random() < 0.3 ? 2 : 1), true, PINK, HEART);
+  for (let i = 0; i < sparkles; i++) add(x, y, speed * (0.15 + Math.random() * 0.5), 0.5 + Math.random() * 0.7, unit, false, '#ffffff', SPARKLE);
+  start();
+}
+
+// A small pop of blue and white pixels, for every click on the page (main.ts).
+export function sparks(x: number, y: number): void {
+  if (!ensure()) return;
+  for (let i = 0; i < SPARK_COUNT; i++) {
+    const color = SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)];
+    add(x, y, SPARK_SPEED * (0.35 + Math.random() * 0.65), 0.3 + Math.random() * 0.35, 3, false, color, Math.random() < 0.25 ? SPARKLE : ['X']);
   }
+  start();
 }
 
 function draw(c: CanvasRenderingContext2D, shape: string[], x: number, y: number, unit: number) {
@@ -74,8 +97,8 @@ function tick(now: number) {
       draw(c, ['X'], b.x - 1.5 * b.unit, b.y - 1.5 * b.unit, b.unit); // highlight pixel
     } else {
       c.globalAlpha = fade * (Math.sin(now / 60 + b.twinkle) > -0.2 ? 0.85 : 0.25);
-      c.fillStyle = '#ffffff';
-      draw(c, SPARKLE, b.x, b.y, b.unit);
+      c.fillStyle = b.color;
+      draw(c, b.shape, b.x, b.y, b.unit);
     }
   }
   frame = bits.length ? requestAnimationFrame(tick) : 0;

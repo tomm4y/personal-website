@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/(about|projects|contact)", "destination": "/index.html" }
+    { "source": "/(about|experience|projects|contact)", "destination": "/index.html" }
   ],
   "headers": [
     {

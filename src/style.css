@@ -1,14 +1,18 @@
 :root {
   --chrome: linear-gradient(175deg, #fff 0%, #c9d6ea 28%, #5b6f93 47%, #f4f8ff 52%, #8fa3c4 74%, #fff 100%);
   --blue: #0044ff;
+  --accent: #2e63ff; /* softer blue for small accents */
+  /* The featured project box's blue (#0a2a8a), lifted so it reads as text on black. The accents below drift between
+     these two shades. More of the same blue, dark to light: #0a2a8a #0e3abe #1148ee #416df1 #7091f5 #a0b6f8 */
+  --accent-a: #1148ee;
+  --accent-b: #7091f5;
   --poro: clamp(56px, 6.5vw, 88px);
-  --band-duration: 14s; /* time for the band to scroll one full loop: lower is faster */
 }
 * { box-sizing: border-box; }
 html { overflow-x: clip; }
-body { margin: 0; background: #000; color: #fff; font: 16px/1.6 'Titillium Web', sans-serif; }
+body { margin: 0; background: #000; color: #fff; font: 16px/1.6 Barlow, sans-serif; } /* body text: Barlow, a clean sports-broadcast sans */
 main, footer { overflow-x: clip; }
-h1, h2, .brand, .band { font-family: Antonio, sans-serif; font-weight: 700; }
+h1, h2, .brand { font-family: Antonio, sans-serif; font-weight: 700; }
 a { color: inherit; text-decoration: none; }
 section[id], footer[id] { scroll-margin-top: 64px; }
 
@@ -31,11 +35,11 @@ section[id], footer[id] { scroll-margin-top: 64px; }
 @keyframes nav-blade { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
 
 /* Back-to-top arrow, bottom right on every page but / (router.ts adds .show). Chrome edge like the buttons; on hover
-   it fills with the site blue and glows. */
+   it keeps its dark fill and chrome edge, glows like the GitHub/LinkedIn buttons and the arrow nudges up. */
 .to-top { position: fixed; z-index: 9; right: 24px; bottom: 24px; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 4px; border: 1px solid transparent; background: linear-gradient(#060b1a, #02040a) padding-box, var(--chrome) border-box; color: #fff; opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .25s, transform .25s, box-shadow .15s; }
 .to-top.show { opacity: 1; transform: none; pointer-events: auto; }
 .to-top svg { width: 22px; height: 22px; transition: transform .15s; }
-.to-top:hover, .to-top:focus-visible { background: var(--blue) padding-box, var(--chrome) border-box; box-shadow: 0 0 28px rgb(0 68 255 / .6); }
+.to-top:hover, .to-top:focus-visible { box-shadow: 0 0 32px rgb(125 211 252 / .5); } /* same glow as .btn:hover */
 .to-top:hover svg, .to-top:focus-visible svg { transform: translateY(-3px); }
 .to-top:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @media (max-width: 640px) { .to-top { right: 16px; bottom: 16px; width: 44px; height: 44px; } }
@@ -71,10 +75,17 @@ section[id], footer[id] { scroll-margin-top: 64px; }
 }
 .hint { position: absolute; z-index: 1; bottom: 20px; width: 100%; margin: 0; text-align: center; font: 500 12px 'Red Hat Mono', monospace; opacity: var(--meta, 0); }
 
-.band { overflow: hidden; white-space: nowrap; background: var(--blue); border-block: 2px solid; border-image: var(--chrome) 1; font-size: clamp(32px, 6vw, 84px); line-height: 1.3; }
-.band-track { display: flex; width: max-content; animation: band var(--band-duration) linear infinite; }
-.band-track span { padding-right: .3em; }
-@keyframes band { to { transform: translateX(-50%); } }
+/* band stuff from know me clip here */
+.band { position: relative; isolation: isolate; overflow: hidden; height: clamp(180px, 28vw, 380px); background: #000; border-block: 2px solid; border-image: var(--chrome) 1; }
+.band-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(0) contrast(.8) brightness(0.8); }
+.band::before { content: ''; position: absolute; inset: 0; z-index: 1; background: var(--blue); mix-blend-mode: color; opacity: .25;}
+.band::after {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / .35) 0 1px, transparent 1px 3px),
+    linear-gradient(rgb(0 0 0 / .55), transparent 30%, transparent 70%, rgb(0 0 0 / .55));
+}
+.band-label { position: absolute; z-index: 3; left: 24px; bottom: 14px; font: 500 12px 'Red Hat Mono', monospace; letter-spacing: .12em; color: rgb(255 255 255 / .85); }
 
 .wrap { max-width: 1200px; margin: 0 auto; padding: 120px 24px 0; }
 .kinetic { width: max-content; margin: 0 0 32px; font: 700 clamp(72px, 17vw, 220px)/1.05 Antonio, sans-serif; }
@@ -114,6 +125,39 @@ section[id], footer[id] { scroll-margin-top: 64px; }
 .body .tag { font: 500 12px 'Red Hat Mono', monospace; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
 .lead { font-size: 20px; max-width: 620px; }
+
+/* Section stage labels: 01 / ABOUT and so on, above each title. */
+.stage-label { margin: 0 0 8px; font: 500 13px 'Red Hat Mono', monospace; letter-spacing: .12em; color: rgb(255 255 255 / .6); }
+/* (USE IN FUTURE) Animated gradient text: also called gradient-clipped or colour-shift text. The text is filled with
+   a gradient of --accent-a and --accent-b (background-clip: text) that slides slowly, so the colour keeps shifting.
+   6s is one full cycle. To reuse it anywhere, add class="accent-shift" to the element, or add its selector to this
+   list (and to the reduced-motion list at the bottom). Used on the stage numbers, company names, role titles and LIVE. */
+.accent-shift, .stage-label b, .company, .role h3, .role.current .when::after {
+  background: linear-gradient(90deg, var(--accent-a), var(--accent-b), var(--accent-a)) 0 0 / 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: accent-shift 6s linear infinite;
+}
+@keyframes accent-shift { to { background-position: -200% 0; } }
+.stage-label b { font-weight: 500; }
+
+/* Experience: one row per job between chrome rules, dates on the left. The current job gets a blinking LIVE tag. */
+.timeline { list-style: none; margin: 0; padding: 0; border-top: 1px solid; border-image: var(--chrome) 1; }
+.role { display: grid; grid-template-columns: minmax(160px, 240px) 1fr; gap: 8px 32px; padding: 28px 0; border-bottom: 1px solid; border-image: var(--chrome) 1; }
+/* Left column: the company in Antonio (the site blue, as on the GitHub button), then dates and place in mono. */
+.org { padding-top: 4px; }
+.company { margin: 0 0 6px; font: 700 clamp(20px, 2vw, 26px)/1.1 Antonio, sans-serif; letter-spacing: .02em; }
+.when { margin: 0; font: 500 13px 'Red Hat Mono', monospace; letter-spacing: .06em; }
+.where { display: block; margin-top: 4px; color: rgb(255 255 255 / .55); }
+.role.current .when::after { content: '● LIVE'; display: block; width: max-content; margin-top: 8px; animation: live 1.6s steps(2, jump-none) infinite, accent-shift 6s linear infinite; }
+@keyframes live { 50% { opacity: .35; } }
+/* Role titles share the accent gradient (see .stage-label b above). */
+.role h3 { margin: 0 0 10px; width: max-content; max-width: 100%; font: 700 clamp(26px, 3vw, 36px)/1.1 Antonio, sans-serif; letter-spacing: .02em; }
+.role ul { margin: 0 0 12px; padding: 0; list-style: none; font: 500 13px/1.7 'Red Hat Mono', monospace; } /* same type as the skills lists */
+/* Bullets are the same middle dot (·) used in the skills and stack lines. */
+.role ul li { position: relative; padding-left: 1em; }
+.role ul li::before { content: '·'; position: absolute; left: .15em; color: #fff; font-weight: 600; }
+.role .tag { margin: 0; font: 500 12px 'Red Hat Mono', monospace; color: rgb(255 255 255 / .75); }
+@media (max-width: 640px) { .role { grid-template-columns: 1fr; } .org { padding-top: 0; } }
 .skills { border-top: 1px solid; border-image: var(--chrome) 1; }
 .skills dl { margin: 0; }
 dl div { padding: 20px 0; border-bottom: 1px solid; border-image: var(--chrome) 1; }
@@ -163,14 +207,14 @@ footer.wrap { padding-bottom: 120px; }
   clip-path: polygon(0 0, 100% 0, 100% 40%, 75% 40%, 75% 70%, 50% 70%, 50% 100%, 25% 100%, 25% 40%, 0 40%);
 }
 .fx-layer { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
-.fx-pixels { z-index: 6; }
+.fx-pixels { z-index: 11; } /* above the navbar, so click sparks show everywhere */
 
 @media (prefers-reduced-motion: reduce) {
+  .accent-shift, .stage-label b, .company, .role h3, .role.current .when::after { animation: none; }
   .to-top, .to-top svg { transition: none; }
   .bar nav a::before { transition: none; }
   .bar nav a::after { display: none; }
   .meta.shine span { animation: none; }
-  .band-track { animation: none; }
   .hint { display: none; }
   #loader { transition: none !important; }
   .card { transition: none; }
