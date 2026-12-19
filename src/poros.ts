@@ -35,6 +35,12 @@ const TITLE_DELAY = 0.25;
 const MINI_LIFE = 1.2;
 const BODY_Y = 0.93; // body centre above the feet, in body radii
 const LOOK_RANGE = 320; // px: the cursor has to be this close to be watched
+// A resting poro is drawn into its own canvas inside its perch (.poro-view), so it scrolls with the page exactly instead
+// of being redrawn a frame behind on the full-screen layer. The box, in multiples of the poro's base size: width, room
+// above its feet (hops, growing) and below them (squash).
+const BOX_W = 3.2;
+const BOX_UP = 3.6;
+const BOX_DOWN = 0.4;
 
 type State = 'idle' | 'chomp' | 'swell' | 'gone' | 'enter' | 'wait';
 type Mood = 'idle' | 'hop' | 'spin' | 'wiggle' | 'eat' | 'clip';
@@ -42,6 +48,11 @@ const MOOD_LENGTH: Record<Mood, number> = { idle: 0, hop: 0.75, spin: 1, wiggle:
 
 interface Poro {
   btn: HTMLButtonElement;
+  view: HTMLCanvasElement; // its own canvas in the page, used while it's resting
+  ctx: CanvasRenderingContext2D;
+  drawn: boolean;
+  at: THREE.Vector2; // where its feet are this frame, in viewport px
+  size: number;
   title?: HTMLElement; // the section title it sits on, if any
   obj: THREE.Object3D;
   mouth?: THREE.Object3D;
@@ -184,6 +195,13 @@ export function mountPoros(): () => void {
   const camera = new THREE.OrthographicCamera(0, 1, 0, -1, -2000, 2000);
   camera.position.z = 1000;
   const view = { w: 1, h: 1 };
+  // Frames one resting poro for its own canvas. Only the poros are on layer 1, so snacks, steam and pops stay on the
+  // full-screen layer.
+  const local = new THREE.OrthographicCamera(0, 1, 0, -1, -2000, 2000);
+  local.position.z = 1000;
+  local.layers.set(1);
+  key.layers.enable(1);
+  const buffer = new THREE.Vector2();
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let template: THREE.Object3D = new THREE.Group(); // replaced by the model once it loads
@@ -254,6 +272,7 @@ export function mountPoros(): () => void {
       p.mixer.timeScale = p.speed;
     }
     p.mood = 'idle';
+    p.obj.traverse((o) => o.layers.enable(1));
     scene.add(p.obj);
   };
 
@@ -321,12 +340,15 @@ export function mountPoros(): () => void {
     bubble.className = 'poro-bubble';
     bubble.hidden = true;
     btn.append(bubble);
-    perch.append(btn);
+    const view = document.createElement('canvas');
+    view.className = 'poro-view';
+    view.setAttribute('aria-hidden', 'true');
+    perch.append(view, btn);
     const bun = new THREE.Mesh(snack.geo, snack.mat);
     bun.visible = false;
     scene.add(bun);
     const p: Poro = {
-      btn, obj: new THREE.Group(), eyes: [], actions: {}, extras: [], snack: bun, snackFrom: new THREE.Vector2(), near: false, state: 'idle', t: 0, feeds: 0, queued: 0, bubble,
+      btn, view, ctx: view.getContext('2d')!, drawn: false, at: new THREE.Vector2(), size: 0, obj: new THREE.Group(), eyes: [], actions: {}, extras: [], snack: bun, snackFrom: new THREE.Vector2(), near: false, state: 'idle', t: 0, feeds: 0, queued: 0, bubble,
       grow: { from: 1, to: 1, t: 1 }, mood: 'idle', moodT: 0, nextMood: 1 + Math.random() * 3, speed: 0.8 + Math.random() * 0.45,
       phase: Math.random() * 6, squash: 9, blink: 0, look: new THREE.Vector2(), from: new THREE.Vector2(),
     };
@@ -531,6 +553,8 @@ export function mountPoros(): () => void {
       for (const eye of p.eyes) eye.scale.y = now > p.blink ? 0.12 : 1;
 
       p.obj.visible = ready && p.state !== 'gone' && p.state !== 'wait' && (p.near || p.state === 'enter');
+      p.at.set(x, y);
+      p.size = size;
       const canChat = greet && p.mood === 'idle';
       if (speakers.has(p) && (!canChat || now >= (p.chatUntil ?? 0))) {
         speakers.delete(p);
@@ -596,7 +620,54 @@ export function mountPoros(): () => void {
       }
     }
 
+    // Resting poros into their own canvases (each rendered in the corner of this one, then copied out), then the
+    // full-screen layer with whatever is flying.
+    const ratio = renderer.getPixelRatio();
+    renderer.getDrawingBufferSize(buffer);
+    const resting = poros.filter((p) => p.obj.visible && p.state !== 'enter');
+    resting.forEach((p) => { p.obj.visible = false; });
+    renderer.setScissorTest(true);
+    for (const p of poros) {
+      const w = 2 * Math.ceil((p.size * BOX_W) / 2);
+      const up = Math.ceil(p.size * BOX_UP);
+      const h = up + Math.ceil(p.size * BOX_DOWN);
+      const cw = Math.round(w * ratio), ch = Math.round(h * ratio);
+      if (!resting.includes(p) || cw > buffer.x || ch > buffer.y) {
+        if (resting.includes(p)) p.obj.visible = true; // too big for this screen: stays on the full-screen layer
+        if (p.drawn) {
+          p.ctx.clearRect(0, 0, p.view.width, p.view.height);
+          p.drawn = false;
+        }
+        continue;
+      }
+      if (p.view.width !== cw || p.view.height !== ch) {
+        p.view.width = cw;
+        p.view.height = ch;
+        p.view.style.width = `${w}px`;
+        p.view.style.height = `${h}px`;
+      }
+      // Its feet sit at the bottom centre of its button (the button's transform scales around that point).
+      const left = `${p.btn.offsetLeft - w / 2}px`, top = `${p.btn.offsetTop + p.btn.offsetHeight - up}px`;
+      if (p.view.style.left !== left) p.view.style.left = left;
+      if (p.view.style.top !== top) p.view.style.top = top;
+      local.left = p.at.x - w / 2;
+      local.right = p.at.x + w / 2;
+      local.top = -(p.at.y - up);
+      local.bottom = -(p.at.y - up + h);
+      local.updateProjectionMatrix();
+      p.obj.visible = true;
+      renderer.setViewport(0, 0, w, h);
+      renderer.setScissor(0, 0, w, h);
+      renderer.render(scene, local);
+      p.obj.visible = false;
+      p.ctx.clearRect(0, 0, cw, ch);
+      p.ctx.drawImage(canvas, 0, buffer.y - ch, cw, ch, 0, 0, cw, ch);
+      p.drawn = true;
+    }
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, view.w, view.h);
     renderer.render(scene, camera);
+    resting.forEach((p) => { p.obj.visible = true; });
     if (!busy) {
       running = false;
       renderer.setAnimationLoop(null);
@@ -665,7 +736,7 @@ export function mountPoros(): () => void {
     io.disconnect();
     removeEventListener('resize', resize);
     removeEventListener('pointermove', onMove);
-    poros.forEach((p) => { p.mixer?.stopAllAction(); p.btn.remove(); });
+    poros.forEach((p) => { p.mixer?.stopAllAction(); p.btn.remove(); p.view.remove(); });
     bursts.forEach((g) => g.mats.forEach(({ mat }) => mat.dispose()));
     const owned = new Set<{ dispose(): void }>([snack.geo, snack.mat, snack.mat.map!, puffMap, env]);
     puffs.forEach((f) => owned.add(f.sprite.material));
