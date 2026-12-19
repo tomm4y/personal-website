@@ -16,15 +16,26 @@ section[id], footer[id] { scroll-margin-top: 64px; }
 .brand { display: block; line-height: 0; }
 .brand img { width: 44px; height: 44px; object-fit: contain; opacity: .8; transition: transform .15s, opacity .15s; }
 .brand:hover img { opacity: 1; transform: scale(1.08) rotate(-4deg); }
+/* The line next to the logo; the auto right margin keeps it beside the logo and the links on the right. Hidden on phones. */
+.tagline { margin: 0 auto 0 16px; font: 500 13px 'Red Hat Mono', monospace; color: rgb(255 255 255 / .9); }
+@media (max-width: 640px) { .tagline { display: none; } }
 .bar nav { display: flex; gap: 28px; font-weight: 600; line-height: 44px; }
 .bar nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
 
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: radial-gradient(ellipse 75% 45% at 50% 108%, rgb(0 68 255 / .6), transparent 70%); }
 #trophy-mount { position: absolute; inset: 0; }
 #trophy-mount canvas { display: block; width: 100%; height: 100%; }
-.lockup { position: absolute; z-index: 1; top: 0; left: 0; margin: 0; display: flex; align-items: center; gap: .08em; width: max-content; white-space: nowrap; color: #fff; font-size: 400px; line-height: 1.08; transform-origin: 0 0; will-change: transform; }
+.lockup { position: absolute; z-index: 1; top: 0; left: 0; margin: 0; display: flex; align-items: baseline; gap: .08em; width: max-content; white-space: nowrap; color: #fff; font-size: 400px; line-height: 1.08; transform-origin: 0 0; will-change: transform; }
 .emblem { width: .72em; height: .86em; }
-.meta { position: absolute; z-index: 1; top: var(--meta-top, 40%); left: 24px; right: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; padding-top: 12px; border-top: 1px solid; border-image: var(--chrome) 1; font: 500 13px 'Red Hat Mono', monospace; text-shadow: 0 1px 10px #000; opacity: var(--meta, 0); }
+/* Desktop, after the intro: the name stacks THOMAS over ◆ LE, set tight like a poster. */
+/* auto 1fr keeps the emblem's column as narrow as the emblem, so LE sits right next to it; justify-items: start stops
+   LE's box stretching across its column. Baseline alignment lines the emblem up with the letters' caps. */
+.lockup.stacked { display: grid; grid-template-columns: auto 1fr; justify-content: start; justify-items: start; align-items: baseline; column-gap: .08em; line-height: .92; }
+.lockup.stacked > span:first-child { grid-column: 1 / -1; }
+/* The details under the name: one item per line in its condensed type, below a chrome rule. scroll.ts sizes them so
+   the longest line spans the name's width (META_FILL). padding-top is the space between the rule and the text;
+   line-height 1 leaves the same gap between the lines as between THOMAS and LE. */
+.meta { position: absolute; z-index: 1; top: var(--meta-top, 40%); left: 24px; right: var(--meta-right, 24px); display: flex; flex-direction: column; align-items: flex-start; padding-top: .14em; border-top: 2px solid; border-image: var(--chrome) 1; font: 700 16px/1 Antonio, sans-serif; letter-spacing: .02em; white-space: nowrap; text-shadow: 0 1px 10px #000; opacity: var(--meta, 0); }
 .hint { position: absolute; z-index: 1; bottom: 20px; width: 100%; margin: 0; text-align: center; font: 500 12px 'Red Hat Mono', monospace; opacity: var(--meta, 0); }
 
 .band { overflow: hidden; white-space: nowrap; background: var(--blue); border-block: 2px solid; border-image: var(--chrome) 1; font-size: clamp(32px, 6vw, 84px); line-height: 1.3; }
@@ -81,8 +92,7 @@ footer.wrap { padding-bottom: 120px; }
 .btn { padding: 0 24px; line-height: 46px; border-radius: 4px; border: 1px solid #94a8c7; font-weight: 600; }
 .btn:first-child { background: var(--blue); border-color: #fff; }
 .btn:hover { box-shadow: 0 0 32px rgb(125 211 252 / .5); }
-.credit { max-width: 760px; margin: 96px 0 0; padding-top: 24px; border-top: 1px solid #1e325c; font: 500 13px 'Red Hat Mono', monospace; color: rgb(255 255 255 / .9); }
-.legal { max-width: 760px; margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: rgb(255 255 255 / .7); }
+.legal { max-width: 760px; margin: 96px 0 0; padding-top: 24px; border-top: 1px solid #1e325c; font-size: 12px; line-height: 1.6; color: rgb(255 255 255 / .7); }
 .legal a { text-decoration: underline; }
 
 /* Poros: an invisible button marks each one's spot; the 3D poro is drawn over it. */
@@ -91,6 +101,33 @@ footer.wrap { padding-bottom: 120px; }
 .kinetic > .poro-hit { bottom: calc(100% - .16em); font-size: inherit; }
 .poro-hit:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 .poro-hit:disabled { cursor: default; }
+.poro-bubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 18px);
+  transform: translateX(calc(-50% + var(--shift, 0px)));
+  width: 106px;
+  padding: 5px 0;
+  background: #fff;
+  color: #111;
+  font: bold 13px/16px 'Red Hat Mono', monospace;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  box-shadow: 0 3px white, 0 -3px white, 3px 0 white, -3px 0 white,
+    0 6px #111, 0 -6px #111, 6px 0 #111, -6px 0 #111,
+    0 9px #111;
+}
+.poro-bubble::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - var(--shift, 0px) - 9px);
+  top: 100%;
+  width: 18px;
+  height: 15px;
+  background: linear-gradient(white 60%, #111 60%);
+  clip-path: polygon(0 0, 100% 0, 100% 40%, 75% 40%, 75% 70%, 50% 70%, 50% 100%, 25% 100%, 25% 40%, 0 40%);
+}
 .fx-layer { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
 .fx-pixels { z-index: 6; }
 

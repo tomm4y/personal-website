@@ -12,8 +12,8 @@ const initial = TROPHY_NAMES.find((name) => name === asked) ?? DEFAULT_TROPHY;
 const trophy = mountTrophy(document.getElementById('trophy-mount')!, initial);
 const hero = initScrollType();
 const stops = [initRoutes(), hero.stop, trophy.dispose];
-playIntro(document.querySelector<HTMLElement>('.lockup')!).then(() => {
-  hero.reveal();
+// The trophy starts rising as the loader fades.
+playIntro(document.querySelector<HTMLElement>('.lockup')!, hero.reveal).then(() => {
   // The poros (and their model) load after the intro, so they don't hold up the first screen.
   import('./poros').then(({ mountPoros }) => stops.push(mountPoros()));
 });

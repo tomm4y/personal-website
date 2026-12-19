@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { nameLayout } from './scroll';
 
 // Opening: the wordmark comes out of the dark huge, as bevelled black chrome (like vid1), pans across under a
 // sweeping light, pulls back into place, then turns white and fades into the page's own heading in the same spot.
@@ -21,13 +22,15 @@ const FRAGMENT = /* glsl */ `
     // Screen px to the wordmark's own coordinates, through the current pan and zoom.
     vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uRes;
     vec2 local = (p - uPos) / uScale / uSize;
-    if (any(lessThan(local, vec2(0.0))) || any(greaterThan(local, vec2(1.0)))) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
     vec2 uv = vec2(local.x, 1.0 - local.y);
-    float m = texture2D(uMask, uv).r;
-    if (m < 0.01) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+    // Every texture read happens before any early return: a read inside a branch gets a garbage mipmap level
+    // where the branch splits, which drew a thin grey line along the wordmark's box.
+    float inside = step(0.0, local.x) * step(local.x, 1.0) * step(0.0, local.y) * step(local.y, 1.0);
+    float m = texture2D(uMask, uv).r * inside;
     // The blurred letters are a height map: their slope gives the bevel's normal.
     float hl = texture2D(uBlur, uv - vec2(uTexel.x, 0.0)).r, hr = texture2D(uBlur, uv + vec2(uTexel.x, 0.0)).r;
     float hd = texture2D(uBlur, uv - vec2(0.0, uTexel.y)).r, hu = texture2D(uBlur, uv + vec2(0.0, uTexel.y)).r;
+    if (m < 0.01) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
     vec3 n = normalize(vec3((hl - hr) * uK, (hd - hu) * uK, 1.0));
     float edge = length(n.xy);
 
@@ -79,7 +82,8 @@ function drawWordmark(lockup: HTMLElement, k: number): HTMLCanvasElement {
   return canvas;
 }
 
-export function playIntro(lockup: HTMLElement): Promise<void> {
+// onFade runs as the loader starts to fade, so what comes next can begin under it.
+export function playIntro(lockup: HTMLElement, onFade?: () => void): Promise<void> {
   const root = document.documentElement;
   const loader = document.getElementById('loader');
   if (!loader) return Promise.resolve();
@@ -92,6 +96,7 @@ export function playIntro(lockup: HTMLElement): Promise<void> {
   root.classList.add('loading');
 
   const fade = () => new Promise<void>((resolve) => {
+    onFade?.();
     loader.style.transition = `opacity ${FADE_MS}ms`;
     loader.style.opacity = '0';
     setTimeout(() => {
@@ -117,10 +122,11 @@ export function playIntro(lockup: HTMLElement): Promise<void> {
     loader.append(renderer.domElement);
 
     // The same moves as the page's heading: huge and centred, pan across, then pull back to where it sits.
+    const end = nameLayout(false); // where the one-line name lands (desktop splits it into two lines afterwards)
     const w = lockup.offsetWidth, h = lockup.offsetHeight;
     const big = (vh * 0.86) / h;
-    const fit = (vw - 48) / w;
-    const top = 76;
+    const fit = end.scale;
+    const top = end.y;
 
     // Drawn sharp enough for the biggest zoom, within texture limits.
     const k = Math.min(big * dpr, renderer.capabilities.maxTextureSize / w, 4096 / w);
@@ -164,7 +170,7 @@ export function playIntro(lockup: HTMLElement): Promise<void> {
         const u = material.uniforms;
         u.uTime.value = t;
         u.uScale.value = big * Math.pow(fit / big, pull);
-        u.uPos.value.set(mix(mix(24, Math.min(24, vw - w * big - 24), pan), 24, pull), mix((vh - h * big) / 2, top, pull));
+        u.uPos.value.set(mix(mix(24, Math.min(24, vw - w * big - 24), pan), end.x, pull), mix((vh - h * big) / 2, top, pull));
         renderer.render(scene, camera);
         if (t < INTRO_SECONDS) return;
         renderer.setAnimationLoop(null);

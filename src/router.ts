@@ -5,8 +5,6 @@ function smoothScrollTo(target: HTMLElement | number, smooth: boolean): void {
   else target.scrollIntoView({ behavior });
 }
 
-// Clean section URLs (/about instead of /#about): links scroll in place and the address follows the page.
-// In page order: the first one is where the address goes back to / above it.
 const ROUTES: Record<string, string> = { '/about': 'about', '/projects': 'projects', '/contact': 'contact' };
 
 export function initRoutes(): () => void {

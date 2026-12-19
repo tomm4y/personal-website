@@ -5,11 +5,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { burst, disposePixelFx } from './pixelfx';
 
-// Your poro model; if it fails to load, no poros are shown. MODEL_YAW turns it if it faces the wrong way.
-// Clips are matched to moves by name (below) and crossfaded; moves without a clip are done procedurally.
+// poro model; if it fails to load, no poros are shown. MODEL_YAW turns it if it faces the wrong way.
+// Clips are matched to moves by name (below) and crossfaded moves without a clip are done procedurally.
 const MODEL_URL = '/models/poro.glb';
 const MODEL_YAW = 0;
-const MODEL_BRIGHTNESS = 1.3; // 1 = the texture as it is; higher is brighter
+const MODEL_BRIGHTNESS = 2.4; // 1 = the texture as it is; higher is brighter
 const CLIP_NAMES: Record<string, RegExp> = { idle: /^idle1$/i, hop: /^jump$/i, spin: /^spin$/i, wiggle: /^wiggle$/i, eat: /^eat$/i };
 // Clips mixed in at random while resting, alongside the hop, spin and wiggle.
 const RANDOM_CLIPS = /^(poro_idle[234]\.anm|float|happylick|jump)$/i;
@@ -20,6 +20,15 @@ const FLIGHT = 0.2; // seconds for the snack to reach the mouth
 const CHOMP = 0.36; // whole eat move, including the flight
 const SWELL = 0.3;
 const RESPAWN = 3;
+const CHAT_LINES = [
+  'click and feed me lots',
+  'need yum yums',
+  'ima big belly',
+  'will wiggle for food',
+];
+const CHAT_DURATION = 3;
+const firstChatDelay = () => 1 + Math.random() * 0.7;
+const chatDelay = () => 1.5 + Math.random() * 4;
 const ENTER = 0.9;
 // A poro on a section title waits for the title's cut-in (see .kinetic in style.css), then hops on this many seconds later.
 const TITLE_DELAY = 0.7;
@@ -47,6 +56,11 @@ interface Poro {
   state: State;
   t: number;
   feeds: number;
+  queued: number;
+  bubble: HTMLSpanElement;
+  firstChatAt?: number;
+  chatUntil?: number;
+  chatWait?: number;
   grow: { from: number; to: number; t: number };
   mood: Mood;
   moodT: number;
@@ -244,7 +258,12 @@ export function mountPoros(): () => void {
   };
 
   const feed = (p: Poro) => {
-    if (!ready || p.state !== 'idle') return; // not loaded yet, mid-chomp, swelling or popped
+    if (!ready || p.feeds + p.queued >= STEPS.length) return;
+    if (p.state === 'chomp') {
+      p.queued++;
+      return;
+    }
+    if (p.state !== 'idle') return;
     p.feeds++;
     p.state = 'chomp';
     p.t = 0;
@@ -298,12 +317,16 @@ export function mountPoros(): () => void {
     btn.setAttribute('aria-label', 'Feed the fluffball');
     const [lo, hi] = (perch.dataset.perchX ?? '0.2-0.8').split('-').map(Number);
     btn.style.left = `${(lo + Math.random() * (hi - lo)) * 100}%`;
+    const bubble = document.createElement('span');
+    bubble.className = 'poro-bubble';
+    bubble.hidden = true;
+    btn.append(bubble);
     perch.append(btn);
     const bun = new THREE.Mesh(snack.geo, snack.mat);
     bun.visible = false;
     scene.add(bun);
     const p: Poro = {
-      btn, obj: new THREE.Group(), eyes: [], actions: {}, extras: [], snack: bun, snackFrom: new THREE.Vector2(), near: false, state: 'idle', t: 0, feeds: 0,
+      btn, obj: new THREE.Group(), eyes: [], actions: {}, extras: [], snack: bun, snackFrom: new THREE.Vector2(), near: false, state: 'idle', t: 0, feeds: 0, queued: 0, bubble,
       grow: { from: 1, to: 1, t: 1 }, mood: 'idle', moodT: 0, nextMood: 1 + Math.random() * 3, speed: 0.8 + Math.random() * 0.45,
       phase: Math.random() * 6, squash: 9, blink: 0, look: new THREE.Vector2(), from: new THREE.Vector2(),
     };
@@ -316,6 +339,9 @@ export function mountPoros(): () => void {
     btn.addEventListener('click', () => feed(p));
     return p;
   });
+
+  const speakers = new Set<Poro>();
+  let lastLine = '';
 
   const frame = (time: number) => {
     const dt = Math.min((time - last) / 1000, 0.05);
@@ -344,6 +370,7 @@ export function mountPoros(): () => void {
         if (!shown && p.state !== 'wait') {
           p.state = 'wait';
           p.feeds = 0;
+          p.queued = 0;
           p.grow = { from: 1, to: 1, t: 1 };
           scale = 1;
           shake = 0;
@@ -394,7 +421,10 @@ export function mountPoros(): () => void {
           if (p.feeds >= STEPS.length) p.state = 'swell';
           else {
             p.state = 'idle';
-            if (!p.actions.eat) setMood(p, 'hop'); // a happy hop after each snack; an Eat clip just plays out
+            if (p.queued > 0) {
+              p.queued--;
+              feed(p);
+            } else if (!p.actions.eat) setMood(p, 'hop'); // a happy hop after each snack; an Eat clip just plays out
           }
         }
       }
@@ -408,6 +438,7 @@ export function mountPoros(): () => void {
         busy = true;
         if (p.t >= RESPAWN) {
           p.feeds = 0;
+          p.queued = 0;
           p.grow = { from: 1, to: 1, t: 1 };
           scale = 1;
           shake = 0;
@@ -432,9 +463,20 @@ export function mountPoros(): () => void {
         }
       }
 
+      // Reserve a still pose for the first greeting on each appearance.
+      const inView = ready && p.near && rect.top >= 80 && y <= view.h;
+      const greet = inView && p.state === 'idle' && !p.btn.disabled && !p.feeds;
+      if (!greet) {
+        p.firstChatAt = undefined;
+      } else if (p.firstChatAt === undefined) {
+        if (p.mood !== 'idle') setMood(p, 'idle');
+        p.firstChatAt = now + firstChatDelay();
+        p.nextMood = p.firstChatAt + CHAT_DURATION;
+      }
+
       // Random moves while resting, each poro on its own clock.
       if (p.state === 'idle' && !calm) {
-        if (p.mood === 'idle' && now > p.nextMood) {
+        if (p.mood === 'idle' && (inView || p.feeds) && now > p.nextMood) {
           if (p.extras.length && Math.random() < 0.65) setMood(p, 'clip', p.extras[Math.floor(Math.random() * p.extras.length)]);
           else setMood(p, (['hop', 'spin', 'wiggle'] as Mood[])[Math.floor(Math.random() * 3)]);
         } else if (p.mood !== 'idle' && p.moodT >= moodLength(p)) {
@@ -489,6 +531,34 @@ export function mountPoros(): () => void {
       for (const eye of p.eyes) eye.scale.y = now > p.blink ? 0.12 : 1;
 
       p.obj.visible = ready && p.state !== 'gone' && p.state !== 'wait' && (p.near || p.state === 'enter');
+      const canChat = greet && p.mood === 'idle';
+      if (speakers.has(p) && (!canChat || now >= (p.chatUntil ?? 0))) {
+        speakers.delete(p);
+        p.bubble.hidden = true;
+      }
+
+      // First greetings have independent deadlines. Later lines take turns.
+      const firstDue = canChat && p.firstChatAt !== undefined && now >= p.firstChatAt;
+      if (!canChat || speakers.size || p.firstChatAt !== Infinity) {
+        p.chatWait = undefined;
+      } else {
+        p.chatWait = (p.chatWait ?? chatDelay()) - dt;
+      }
+      if (firstDue || (p.chatWait !== undefined && p.chatWait <= 0)) {
+        speakers.add(p);
+        p.firstChatAt = Infinity;
+        p.chatUntil = now + CHAT_DURATION;
+        p.chatWait = undefined;
+        const choices = CHAT_LINES.filter(line => line !== lastLine);
+        lastLine = choices[Math.floor(Math.random() * choices.length)];
+        p.bubble.textContent = lastLine;
+        p.bubble.hidden = false;
+      }
+      if (speakers.has(p)) {
+        const margin = p.bubble.offsetWidth / 2 + 10;
+        const shift = Math.round(clamp(x, margin, view.w - margin) - x);
+        p.bubble.style.setProperty('--shift', `${shift}px`);
+      }
       p.btn.style.setProperty('--s', scale.toFixed(3));
       if (p.near || (p.state !== 'idle' && p.state !== 'wait')) busy = true;
     }

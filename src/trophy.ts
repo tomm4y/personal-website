@@ -4,7 +4,7 @@ import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { hero } from './scroll';
 import { TROPHIES, type TrophyName } from './trophies';
 
-// To use your own model, set this to '/models/trophy.glb'. It replaces the built-in versions.
+// if use own model in future set this to '/models/trophy.glb' will replace the built-in versions.
 const MODEL_URL: string | null = null;
 
 // Constant spin on top of the scroll-driven turn, in radians per second (0.6 ≈ one turn every 10 s).
@@ -283,7 +283,7 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
     for (let c = Math.floor(count + Math.random()); c > 0; c--) {
       const i = (from + Math.floor(Math.random() * (to - from))) * 3;
       const x = samples[i], y = samples[i + 1], z = samples[i + 2];
-      embers.spawn((x * cos + z * sin) * s, pivot.position.y + y * s, (z * cos - x * sin) * s, s);
+      embers.spawn(pivot.position.x + (x * cos + z * sin) * s, pivot.position.y + y * s, (z * cos - x * sin) * s, s);
     }
   };
 
@@ -322,14 +322,17 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
 
     // Size: the cup fills the lower screen on wide screens; the whole trophy fits on narrow ones.
     const avail = Math.max(h - hero.top, 100);
-    const widthPx = w < 700 ? w * 0.9 : Math.min(w * 0.72, (avail / 0.5) * width);
+    // Desktop: the whole trophy, as tall as the screen allows, in the right-hand column.
+    const sidePx = Math.min((h - hero.top - 32) / 0.93, (w - hero.cx) * 2 * 0.9 / width) * width;
+    const widthPx = hero.side ? sidePx : w < 700 ? w * 0.9 : Math.min(w * 0.72, (avail / 0.5) * width);
     const cutPx = Math.min(h - 24, hero.top + (widthPx / width) * 0.93);
-    const top = worldAt(w / 2, hero.top);
-    const cut = worldAt(w / 2, cutPx);
+    const cx = hero.side ? hero.cx : w / 2;
+    const top = worldAt(cx, hero.top);
+    const cut = worldAt(cx, cutPx);
     const midY = (hero.top + cutPx) / 2;
     const s = ((worldAt(w / 2 + widthPx / 2, midY).x - worldAt(w / 2, midY).x) * 2) / width;
     pivot.scale.setScalar(s);
-    pivot.position.y = top.y;
+    pivot.position.set(top.x, top.y, 0);
 
     const ceiling = top.y + 0.12 * s;
     burn.uSize.value = s;
@@ -356,7 +359,7 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
 
     const flame = hero.reveal > 0 && burn.uCut.value < ceiling ? Math.min(1, hero.reveal * 4) * (1 - hero.burn) : 0;
     glow.visible = flame > 0;
-    glow.position.set(0, burn.uCut.value, 0);
+    glow.position.set(pivot.position.x, burn.uCut.value, 0);
     glow.scale.set(width * s * 1.3, 0.22 * s, 1);
     glow.material.opacity = flame * (0.75 + 0.1 * Math.sin(time / 90) * Math.sin(time / 37));
 
