@@ -13,7 +13,9 @@ a { color: inherit; text-decoration: none; }
 section[id], footer[id] { scroll-margin-top: 64px; }
 
 .bar { position: fixed; inset: 0 0 auto; z-index: 10; display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; padding: 8px 24px; background: linear-gradient(#000 40%, transparent); }
-.brand { font-size: 30px; line-height: 44px; }
+.brand { display: block; line-height: 0; }
+.brand img { width: 44px; height: 44px; object-fit: contain; opacity: .8; transition: transform .15s, opacity .15s; }
+.brand:hover img { opacity: 1; transform: scale(1.08) rotate(-4deg); }
 .bar nav { display: flex; gap: 28px; font-weight: 600; line-height: 44px; }
 .bar nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
 
@@ -33,6 +35,30 @@ section[id], footer[id] { scroll-margin-top: 64px; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 120px 24px 0; }
 .kinetic { width: max-content; margin: 0 0 32px; font: 700 clamp(72px, 17vw, 220px)/1.05 Antonio, sans-serif; }
 .kinetic h2 { margin: 0; font: inherit; }
+
+/* Section titles: an angled cut wipes the title on behind a blue energy blade, then a chrome glint runs across it.
+   Plays when the title scrolls into view (.is-in, set in scroll.ts) and again after scrolling back above it. */
+.kinetic.reveal { position: relative; }
+.kinetic.reveal h2 {
+  clip-path: polygon(0 -10%, 0 -10%, -.35em 110%, -.35em 110%);
+  background: linear-gradient(105deg, #fff 0 38%, #7d93bf 45%, #fff 50%, #4d7bff 55%, #fff 62% 100%) 100% 0 / 260% 100%;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.kinetic.reveal::after {
+  content: ''; position: absolute; top: -.04em; bottom: -.04em; left: 0; width: .07em; pointer-events: none; opacity: 0;
+  background: #fff; transform: skewX(-18deg); transform-origin: 0 100%;
+  box-shadow: 0 0 .08em #fff, 0 0 .25em #2b6bff, 0 0 .7em #0044ff, 0 0 1.4em rgb(0 68 255 / .6);
+}
+.kinetic.reveal.is-in h2 { animation: title-cut .62s cubic-bezier(.75, 0, .2, 1) forwards, title-glint .9s .38s cubic-bezier(.4, 0, .2, 1) forwards; }
+.kinetic.reveal.is-in::after { animation: title-blade .62s cubic-bezier(.75, 0, .2, 1) forwards; }
+@keyframes title-cut { to { clip-path: polygon(0 -10%, calc(100% + .45em) -10%, calc(100% + .1em) 110%, -.35em 110%); } }
+@keyframes title-glint { to { background-position: 0 0; } }
+@keyframes title-blade {
+  0% { left: 0; opacity: 0; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { left: 100%; opacity: 0; }
+}
 .card { position: relative; border-radius: 8px; border: 1px solid transparent; background: linear-gradient(#060b1a, #02040a) padding-box, linear-gradient(135deg, #f0f5fc, #1e325c 30%, #1e325c 70%, #94a8c7) border-box; transition: transform .12s, box-shadow .12s; }
 .card:hover { transform: translateY(-4px); box-shadow: 0 12px 48px rgb(0 68 255 / .45); }
 .feature { display: flex; flex-wrap: wrap; margin-bottom: 24px; }
@@ -50,11 +76,13 @@ dl div { padding: 20px 0; border-bottom: 1px solid; border-image: var(--chrome) 
 dt { font-weight: 600; }
 dd { margin: 4px 0 0; font: 500 13px 'Red Hat Mono', monospace; }
 footer.wrap { padding-bottom: 120px; }
+.email { margin: 0 0 24px; font: 500 clamp(18px, 2.4vw, 24px) 'Red Hat Mono', monospace; user-select: all; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .btn { padding: 0 24px; line-height: 46px; border-radius: 4px; border: 1px solid #94a8c7; font-weight: 600; }
 .btn:first-child { background: var(--blue); border-color: #fff; }
 .btn:hover { box-shadow: 0 0 32px rgb(125 211 252 / .5); }
-.legal { max-width: 760px; margin: 96px 0 0; padding-top: 24px; border-top: 1px solid #1e325c; font-size: 12px; line-height: 1.6; color: rgb(255 255 255 / .7); }
+.credit { max-width: 760px; margin: 96px 0 0; padding-top: 24px; border-top: 1px solid #1e325c; font: 500 13px 'Red Hat Mono', monospace; color: rgb(255 255 255 / .9); }
+.legal { max-width: 760px; margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: rgb(255 255 255 / .7); }
 .legal a { text-decoration: underline; }
 
 /* Poros: an invisible button marks each one's spot; the 3D poro is drawn over it. */
@@ -71,4 +99,6 @@ footer.wrap { padding-bottom: 120px; }
   .hint { display: none; }
   #loader { transition: none !important; }
   .card { transition: none; }
+  .kinetic.reveal h2, .kinetic.reveal.is-in h2 { clip-path: none; animation: none; background: none; -webkit-text-fill-color: currentColor; }
+  .kinetic.reveal::after { display: none; }
 }

@@ -15,6 +15,7 @@ export function initScrollType(): { stop: () => void; reveal: () => void } {
   const lockup = intro.querySelector<HTMLElement>('.lockup')!;
   const meta = intro.querySelector<HTMLElement>('.meta')!;
   const headings = [...document.querySelectorAll<HTMLElement>('.kinetic')];
+  headings.forEach((el) => el.classList.add('reveal')); // hidden until revealed only when this script runs
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0;
   let revealStart = Infinity;
@@ -38,9 +39,11 @@ export function initScrollType(): { stop: () => void; reveal: () => void } {
     hero.reveal = ease(r);
     hero.burn = clamp(-intro.getBoundingClientRect().top / (vh * 0.65));
 
+    // Titles cut in once they're well into view, and reset once they're back below the screen so they play again.
     for (const el of headings) {
-      const t = still.matches ? 1 : ease(range(1 - el.getBoundingClientRect().top / innerHeight, 0, 0.6));
-      el.style.transform = `translateX(${(1 - t) * 60}vw)`;
+      const y = el.getBoundingClientRect().top;
+      if (y < innerHeight * 0.8) el.classList.add('is-in');
+      else if (y > innerHeight) el.classList.remove('is-in');
     }
     if (r > 0 && r < 1) queue();
   };
@@ -62,6 +65,7 @@ export function initScrollType(): { stop: () => void; reveal: () => void } {
       removeEventListener('scroll', queue);
       removeEventListener('resize', queue);
       still.removeEventListener('change', queue);
+      headings.forEach((el) => el.classList.remove('reveal', 'is-in'));
     },
   };
 }

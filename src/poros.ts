@@ -21,16 +21,19 @@ const CHOMP = 0.36; // whole eat move, including the flight
 const SWELL = 0.3;
 const RESPAWN = 3;
 const ENTER = 0.9;
+// A poro on a section title waits for the title's cut-in (see .kinetic in style.css), then hops on this many seconds later.
+const TITLE_DELAY = 0.7;
 const MINI_LIFE = 1.2;
 const BODY_Y = 0.93; // body centre above the feet, in body radii
 const LOOK_RANGE = 320; // px: the cursor has to be this close to be watched
 
-type State = 'idle' | 'chomp' | 'swell' | 'gone' | 'enter';
+type State = 'idle' | 'chomp' | 'swell' | 'gone' | 'enter' | 'wait';
 type Mood = 'idle' | 'hop' | 'spin' | 'wiggle' | 'eat' | 'clip';
 const MOOD_LENGTH: Record<Mood, number> = { idle: 0, hop: 0.75, spin: 1, wiggle: 0.9, eat: CHOMP, clip: 0 };
 
 interface Poro {
   btn: HTMLButtonElement;
+  title?: HTMLElement; // the section title it sits on, if any
   obj: THREE.Object3D;
   mouth?: THREE.Object3D;
   eyes: THREE.Object3D[];
@@ -304,6 +307,11 @@ export function mountPoros(): () => void {
       grow: { from: 1, to: 1, t: 1 }, mood: 'idle', moodT: 0, nextMood: 1 + Math.random() * 3, speed: 0.8 + Math.random() * 0.45,
       phase: Math.random() * 6, squash: 9, blink: 0, look: new THREE.Vector2(), from: new THREE.Vector2(),
     };
+    if (perch.classList.contains('kinetic')) {
+      p.title = perch;
+      p.state = 'wait';
+      btn.disabled = true;
+    }
     dress(p);
     btn.addEventListener('click', () => feed(p));
     return p;
@@ -329,6 +337,31 @@ export function mountPoros(): () => void {
       let scale = lerp(p.grow.from, p.grow.to, calm ? 1 : backOut(p.grow.t));
       let shake = p.feeds >= 2 ? (p.feeds - 1) * 0.06 : 0; // nervous from the second snack on
       let open = 0;
+
+      // Title poros: hidden until the title has cut in, and hidden again (fed or not) once it resets.
+      if (p.title) {
+        const shown = p.title.classList.contains('is-in');
+        if (!shown && p.state !== 'wait') {
+          p.state = 'wait';
+          p.feeds = 0;
+          p.grow = { from: 1, to: 1, t: 1 };
+          scale = 1;
+          shake = 0;
+          p.snack.visible = false;
+          p.btn.disabled = true;
+          p.btn.setAttribute('aria-label', 'Feed the fluffball');
+          setMood(p, 'idle');
+        }
+        if (p.state === 'wait') {
+          if (!shown) p.t = 0;
+          else if (p.t >= (calm ? 0 : TITLE_DELAY)) {
+            p.state = calm ? 'idle' : 'enter';
+            p.from.set(x < view.w / 2 ? -size : view.w + size, y - view.h * 0.3);
+            p.t = 0;
+            p.btn.disabled = false;
+          }
+        }
+      }
 
       if (p.state === 'chomp') {
         const px = (size / 2) * scale;
@@ -455,9 +488,9 @@ export function mountPoros(): () => void {
       if (now > p.blink + 0.12) p.blink = now + (2.5 + Math.random() * 3.5) / p.speed;
       for (const eye of p.eyes) eye.scale.y = now > p.blink ? 0.12 : 1;
 
-      p.obj.visible = ready && p.state !== 'gone' && (p.near || p.state === 'enter');
+      p.obj.visible = ready && p.state !== 'gone' && p.state !== 'wait' && (p.near || p.state === 'enter');
       p.btn.style.setProperty('--s', scale.toFixed(3));
-      if (p.near || p.state !== 'idle') busy = true;
+      if (p.near || (p.state !== 'idle' && p.state !== 'wait')) busy = true;
     }
 
     for (const f of puffs) {

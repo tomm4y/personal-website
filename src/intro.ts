@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { lockScroll } from './smooth';
 
 // Opening: the wordmark comes out of the dark huge, as bevelled black chrome (like vid1), pans across under a
 // sweeping light, pulls back into place, then turns white and fades into the page's own heading in the same spot.
@@ -91,7 +90,6 @@ export function playIntro(lockup: HTMLElement): Promise<void> {
     scrollTo(0, 0);
   }
   root.classList.add('loading');
-  lockScroll(true);
 
   const fade = () => new Promise<void>((resolve) => {
     loader.style.transition = `opacity ${FADE_MS}ms`;
@@ -99,7 +97,6 @@ export function playIntro(lockup: HTMLElement): Promise<void> {
     setTimeout(() => {
       loader.remove();
       root.classList.remove('loading');
-      lockScroll(false);
       resolve();
     }, FADE_MS);
   });
@@ -157,7 +154,8 @@ export function playIntro(lockup: HTMLElement): Promise<void> {
       const start = performance.now();
       let skipped = false;
       const skip = () => { skipped = true; };
-      const inputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+      // Scrolling or a key skips to the end; clicks and taps don't.
+      const inputs = ['wheel', 'touchmove', 'keydown'] as const;
       inputs.forEach((type) => addEventListener(type, skip, { passive: true }));
       renderer.setAnimationLoop((now) => {
         const t = skipped ? INTRO_SECONDS : (now - start) / 1000;

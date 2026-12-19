@@ -1,7 +1,13 @@
-import { smoothScrollTo } from './smooth';
+// Native scrolling; sections keep clear of the header with scroll-margin-top in the CSS.
+function smoothScrollTo(target: HTMLElement | number, smooth: boolean): void {
+  const behavior = smooth ? 'smooth' : 'auto';
+  if (typeof target === 'number') scrollTo({ top: target, behavior });
+  else target.scrollIntoView({ behavior });
+}
 
 // Clean section URLs (/about instead of /#about): links scroll in place and the address follows the page.
-const ROUTES: Record<string, string> = { '/projects': 'projects', '/about': 'about', '/contact': 'contact' };
+// In page order: the first one is where the address goes back to / above it.
+const ROUTES: Record<string, string> = { '/about': 'about', '/projects': 'projects', '/contact': 'contact' };
 
 export function initRoutes(): () => void {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
