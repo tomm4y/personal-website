@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Thomas Le — Portfolio</title>
+  <style>html { background: #000; } html.loading { overflow: hidden; } #loader { position: fixed; inset: 0; z-index: 100; background: #000; } #loader canvas { display: block; width: 100%; height: 100%; }</style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@700&family=Red+Hat+Mono:wght@500&family=Titillium+Web:wght@400;600&display=swap">
+</head>
+<body>
+  <div id="loader" aria-hidden="true"></div>
+  <header class="bar">
+    <a href="/" class="brand">TL</a>
+    <nav aria-label="Main"><a href="/projects">Projects</a><a href="/about">About</a><a href="/contact">Contact</a></nav>
+  </header>
+
+  <main>
+    <section class="intro" aria-label="Introduction">
+      <div class="stage">
+        <div id="trophy-mount" aria-hidden="true"></div>
+        <h1 class="lockup" aria-label="Thomas Le">
+          <span aria-hidden="true">THOMAS</span>
+          <svg class="emblem" viewBox="0 0 100 120" aria-hidden="true">
+            <path fill="currentColor" fill-rule="evenodd" d="M50 0 62 26 96 8 88 76 50 120 12 76 4 8 38 26ZM50 36 74 62 50 100 26 62ZM50 50 39 63 50 82 61 63Z"/>
+          </svg>
+          <span aria-hidden="true">LE</span>
+        </h1>
+        <div class="meta">
+          <span>COMPUTER SCIENCE</span><span>UT DALLAS</span><span>JUNIOR</span><span>OPEN TO INTERNSHIPS</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="band" aria-hidden="true"><div class="band-track"><span>SOFTWARE ◆ TYPESCRIPT ◆ THREE.JS ◆ SOFTWARE ◆ TYPESCRIPT ◆ THREE.JS ◆ SOFTWARE ◆ TYPESCRIPT ◆ THREE.JS ◆</span><span>SOFTWARE ◆ TYPESCRIPT ◆ THREE.JS ◆ SOFTWARE ◆ TYPESCRIPT ◆ THREE.JS ◆ SOFTWARE ◆ TYPESCRIPT ◆ THREE.JS ◆</span></div></div>
+
+    <!-- data-perch marks spots a poro can sit on: data-perch-always always gets one, plus one random spot per group. data-perch-x is the horizontal range. -->
+    <section id="projects" class="wrap">
+      <div class="kinetic" data-perch="projects" data-perch-always data-perch-x="0.7-0.92"><h2>PROJECTS</h2></div>
+      <article class="card feature" data-perch="projects" data-perch-x="0.62-0.9">
+        <div class="shot">Featured project screenshot</div>
+        <div class="body">
+          <p class="tag">FEATURED · [YEAR]</p>
+          <h3>[Featured project name]</h3>
+          <p>[What it does, the problem it solves, and your part in building it.]</p>
+          <p class="tag">TYPESCRIPT · [STACK] · [STACK]</p>
+        </div>
+      </article>
+      <div class="grid">
+        <article class="card body" data-perch="projects" data-perch-x="0.25-0.75"><p class="tag">[YEAR]</p><h3>[Second project]</h3><p>[One or two sentences on what you built.]</p></article>
+        <article class="card body" data-perch="projects" data-perch-x="0.25-0.75"><p class="tag">[YEAR]</p><h3>[Third project]</h3><p>[One or two sentences on what you built.]</p></article>
+        <article class="card body" data-perch="projects" data-perch-x="0.25-0.75"><p class="tag">[YEAR]</p><h3>[Fourth project]</h3><p>[One or two sentences on what you built.]</p></article>
+      </div>
+    </section>
+
+    <section id="about" class="wrap">
+      <div class="kinetic" data-perch="about" data-perch-always data-perch-x="0.7-0.92"><h2>ABOUT</h2></div>
+      <p class="lead">I’m a junior studying computer science at UT Dallas. I build software and like hard problems.</p>
+      <div class="skills" data-perch="about" data-perch-x="0.6-0.9">
+        <dl>
+          <div><dt>Languages</dt><dd>TypeScript · [Language] · [Language]</dd></div>
+          <div><dt>Frameworks and tools</dt><dd>Three.js · [Framework] · [Tool]</dd></div>
+          <div><dt>Coursework</dt><dd>[Course] · [Course] · [Course]</dd></div>
+        </dl>
+      </div>
+    </section>
+  </main>
+
+  <footer id="contact" class="wrap">
+    <div class="kinetic" data-perch="contact" data-perch-x="0.72-0.92"><h2>LET’S TALK</h2></div>
+    <p class="lead">Open to internships and collaborations.</p>
+    <div class="actions"><a class="btn" href="/contact">Email [your address]</a><a class="btn" href="/contact">GitHub</a><a class="btn" href="/contact">LinkedIn</a></div>
+    <p class="legal">Not affiliated with Riot Games nor endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. The poro model is Riot Games’ property, used under Riot’s <a href="https://www.riotgames.com/en/legal">Legal Jibber Jabber</a> policy.</p>
+  </footer>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
