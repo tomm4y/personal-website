@@ -83,7 +83,7 @@ function drawWordmark(lockup: HTMLElement, k: number): HTMLCanvasElement {
 }
 
 // onFade runs as the loader starts to fade, so what comes next can begin under it.
-export function playIntro(lockup: HTMLElement, onFade?: () => void): Promise<void> {
+export function playLoadingScreen(lockup: HTMLElement, onFade?: () => void): Promise<void> {
   const root = document.documentElement;
   const loader = document.getElementById('loader');
   if (!loader) return Promise.resolve();
@@ -159,10 +159,8 @@ export function playIntro(lockup: HTMLElement, onFade?: () => void): Promise<voi
     return new Promise<void>((resolve) => {
       const start = performance.now();
       let skipped = false;
-      const skip = () => { skipped = true; };
-      // Scrolling or a key skips to the end; clicks and taps don't.
-      const inputs = ['wheel', 'touchmove', 'keydown'] as const;
-      inputs.forEach((type) => addEventListener(type, skip, { passive: true }));
+      const skip = (e: KeyboardEvent) => { if (e.key === 'Escape') skipped = true; };
+      addEventListener('keydown', skip);
       renderer.setAnimationLoop((now) => {
         const t = skipped ? INTRO_SECONDS : (now - start) / 1000;
         const pan = ease(range(t, PAN));
@@ -174,7 +172,7 @@ export function playIntro(lockup: HTMLElement, onFade?: () => void): Promise<voi
         renderer.render(scene, camera);
         if (t < INTRO_SECONDS) return;
         renderer.setAnimationLoop(null);
-        inputs.forEach((type) => removeEventListener(type, skip));
+        removeEventListener('keydown', skip);
         fade().then(() => {
           maskTex.dispose();
           blurTex.dispose();
