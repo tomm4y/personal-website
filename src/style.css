@@ -19,10 +19,16 @@ section[id], footer[id] { scroll-margin-top: 64px; }
 /* The line next to the logo; the auto right margin keeps it beside the logo and the links on the right. Hidden on phones. */
 .tagline { margin: 0 auto 0 16px; font: 500 13px 'Red Hat Mono', monospace; color: rgb(255 255 255 / .9); }
 @media (max-width: 640px) { .tagline { display: none; } }
-.bar nav { display: flex; gap: 28px; font-weight: 600; line-height: 44px; }
-/* Nav links turn chrome on hover: the --chrome gradient sits behind the text, which fades from white to see-through. */
-.bar nav a { background: var(--chrome); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: #fff; transition: -webkit-text-fill-color .15s; }
-.bar nav a:hover, .bar nav a:focus-visible { -webkit-text-fill-color: rgb(255 255 255 / 0); }
+/* Nav links in the tagline's type. On hover a skewed blue bar wipes in behind the text and a white energy blade
+   runs across it, like the section titles' cut-in. */
+.bar nav { display: flex; gap: 6px; font: 500 13px/44px 'Red Hat Mono', monospace; }
+.bar nav a { position: relative; isolation: isolate; padding: 0 12px; color: rgb(255 255 255 / .9); transition: color .2s; }
+.bar nav a::before { content: ''; position: absolute; z-index: -1; inset: 10px 0; background: var(--blue); box-shadow: 0 0 18px rgb(0 68 255 / .55); transform: skewX(-18deg) scaleX(0); transform-origin: 0 50%; transition: transform .28s cubic-bezier(.75, 0, .2, 1); }
+.bar nav a::after { content: ''; position: absolute; top: 8px; bottom: 8px; left: 0; width: 2px; background: #fff; box-shadow: 0 0 6px #fff, 0 0 14px #2b6bff; transform: skewX(-18deg); opacity: 0; pointer-events: none; }
+.bar nav a:hover, .bar nav a:focus-visible { color: #fff; }
+.bar nav a:hover::before, .bar nav a:focus-visible::before { transform: skewX(-18deg) scaleX(1); }
+.bar nav a:hover::after, .bar nav a:focus-visible::after { animation: nav-blade .28s cubic-bezier(.75, 0, .2, 1); }
+@keyframes nav-blade { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
 
 .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: radial-gradient(ellipse 75% 45% at 50% 108%, rgb(0 68 255 / .6), transparent 70%); }
 #trophy-mount { position: absolute; inset: 0; }
@@ -112,6 +118,7 @@ footer.wrap { padding-bottom: 120px; }
 .btn:hover { box-shadow: 0 0 32px rgb(125 211 252 / .5); }
 .legal { max-width: 760px; margin: 96px 0 0; padding-top: 24px; border-top: 1px solid #1e325c; font-size: 12px; line-height: 1.6; color: rgb(255 255 255 / .7); }
 .legal a { text-decoration: underline; }
+.legal-link { margin-top: 8px; padding-top: 0; border-top: 0; } /* the second line sits right under the first */
 
 /* Poros: an invisible button marks each one's spot; the 3D poro is drawn over it. */
 [data-perch] { position: relative; }
@@ -150,6 +157,8 @@ footer.wrap { padding-bottom: 120px; }
 .fx-pixels { z-index: 6; }
 
 @media (prefers-reduced-motion: reduce) {
+  .bar nav a::before { transition: none; }
+  .bar nav a::after { display: none; }
   .meta.shine span { animation: none; }
   .band-track { animation: none; }
   .hint { display: none; }
