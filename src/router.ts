@@ -15,8 +15,12 @@ export function initRoutes(): () => void {
     if (el) smoothScrollTo(el, ease);
     else if (path === '/') smoothScrollTo(0, ease);
   };
+  // The back-to-top arrow shows on every page but /.
+  const toTop = document.querySelector<HTMLElement>('.to-top');
+  const sync = () => toTop?.classList.toggle('show', location.pathname !== '/');
   const replace = (path: string) => {
     if (location.pathname !== path) history.replaceState(null, '', path + location.search);
+    sync();
   };
 
   const onClick = (e: MouseEvent) => {
@@ -25,15 +29,17 @@ export function initRoutes(): () => void {
     if (!a || a.origin !== location.origin || !(a.pathname in ROUTES || a.pathname === '/')) return;
     e.preventDefault();
     if (a.pathname !== location.pathname) history.pushState(null, '', a.pathname + location.search);
+    sync();
     go(a.pathname, true);
   };
-  const onPop = () => go(location.pathname, true);
+  const onPop = () => { sync(); go(location.pathname, true); };
   document.addEventListener('click', onClick);
   addEventListener('popstate', onPop);
 
   // Old /#about links still work and get tidied up.
   const legacy = `/${location.hash.slice(1)}`;
   if (legacy in ROUTES) history.replaceState(null, '', legacy + location.search);
+  sync();
   if (location.pathname in ROUTES) document.fonts.ready.then(() => go(location.pathname, false));
 
   // Keep the address in step with the section in the middle of the screen.
