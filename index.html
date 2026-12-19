@@ -38,12 +38,12 @@
 
     <!-- The band: a muted, looping clip from Riot's Worlds 2026 "Know My Name" music video, tinted blue with scanlines.
          band.ts plays it only while it's on screen. Change the label text freely. -->
-    <div class="band" aria-hidden="true">
-      <video class="band-video" muted loop playsinline preload="none" poster="/band/worlds.jpg">
+    <div class="band">
+      <video class="band-video" aria-hidden="true" muted loop playsinline preload="none" poster="/band/worlds.jpg">
         <source src="/band/worlds.webm" type="video/webm">
         <source src="/band/worlds.mp4" type="video/mp4">
       </video>
-      <span class="band-label">WORLDS 2026 — KNOW MY NAME</span>
+      <a class="band-label" href="https://youtu.be/mlFxxNsExJc" target="_blank" rel="noopener">WORLDS 2026 — KNOW MY NAME</a>
     </div>
 
     <!-- data-perch marks spots a poro can sit on: data-perch-always always gets one, plus one random spot per group. data-perch-x is the horizontal range. -->
@@ -131,7 +131,7 @@
     <p class="legal legal-link">Band footage from Riot Games’ Worlds 2026 “Know My Name” music video.</p>
   </footer>
 
-  <!-- Back to the top: shown on /about, /experience, /projects and /contact (router.ts), works like the logo link. -->
+  <!-- Back to the top: shown on /about, /experience, /projects and /contact (router.ts) -->
   <a href="/" class="to-top" aria-label="Back to the top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></a>
 
   <script type="module" src="/src/main.ts"></script>

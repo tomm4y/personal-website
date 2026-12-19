@@ -91,6 +91,9 @@ section[id], footer[id] { scroll-margin-top: 64px; }
     linear-gradient(rgb(0 0 0 / .55), transparent 30%, transparent 70%, rgb(0 0 0 / .55));
 }
 .band-label { position: absolute; z-index: 3; left: 24px; bottom: 14px; font: 500 12px 'Red Hat Mono', monospace; letter-spacing: .12em; color: rgb(255 255 255 / .85); }
+/* Links to the music video on YouTube (new tab). */
+.band-label { text-decoration: underline 1px transparent; text-underline-offset: 4px; transition: color .2s, text-decoration-color .2s; }
+.band-label:hover, .band-label:focus-visible { color: #fff; text-decoration-color: currentColor; }
 
 .wrap { max-width: 1200px; margin: 0 auto; padding: 120px 24px 0; }
 /* Positioned so the sections paint over the fixed trophy canvas (it sits behind the text after the hero). */
