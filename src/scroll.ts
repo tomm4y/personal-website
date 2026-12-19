@@ -77,7 +77,9 @@ export function initScrollType(): { stop: () => void; reveal: () => void } {
     const t = still.matches && revealStart < Infinity ? Infinity : (performance.now() - revealStart) / 1000;
     const r = clamp(t / REVEAL_SECONDS);
     stage.style.setProperty('--meta-top', `${metaTop}px`);
-    stage.style.setProperty('--meta', String(side ? range(t, META_IN[0], META_IN[1]) : range(r, 0.3, 0.8)));
+    const metaShown = side ? range(t, META_IN[0], META_IN[1]) : range(r, 0.3, 0.8);
+    stage.style.setProperty('--meta', String(metaShown));
+    if (metaShown > 0) meta.classList.add('shine'); // experiment: the see-through sweep on the details (style.css)
 
     // The trophy rises behind the lower half of the name; on narrow screens it starts below the details.
     hero.side = side;

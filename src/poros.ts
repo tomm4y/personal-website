@@ -29,9 +29,9 @@ const CHAT_LINES = [
 const CHAT_DURATION = 3;
 const firstChatDelay = () => 1 + Math.random() * 0.7;
 const chatDelay = () => 1.5 + Math.random() * 4;
-const ENTER = 0.9;
+const ENTER = 0.65; // seconds a poro takes to fly in from the side of the screen
 // A poro on a section title waits for the title's cut-in (see .kinetic in style.css), then hops on this many seconds later.
-const TITLE_DELAY = 0.7;
+const TITLE_DELAY = 0.25;
 const MINI_LIFE = 1.2;
 const BODY_Y = 0.93; // body centre above the feet, in body radii
 const LOOK_RANGE = 320; // px: the cursor has to be this close to be watched
