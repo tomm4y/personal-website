@@ -20,7 +20,7 @@ const SPIN_SPEED = 0.6;
 // Positions are shares of the screen height from the top. A section takes over once its top passes enterAt and keeps
 // it, scrolling back up, until its top drops below backAt (or its bottom rises past LEAVE_AT). Between sections the
 // trophy goes back to whole and changes in place where it can, playing the next animation as it glides over (About,
-// Experience, Projects, and back from Let's Chat); otherwise it burns away over LEAVE_SECONDS and the next one starts
+// Experience, Projects; into Let's Chat it skips the rise and just locks and flares); otherwise it burns away over LEAVE_SECONDS and the next one starts
 // fresh. It never shows over the hero.
 // seconds is how long each animation plays; blur is in px (0 = sharp).
 type StopStyle = 'assemble' | 'explode' | 'orbit' | 'reform';
@@ -482,10 +482,10 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
   };
   // "explode" and "orbit" start from the whole trophy and can play backwards to it; "assemble" and "reform" end whole.
   const startsWhole = (style: StopStyle) => style === 'explode' || style === 'orbit';
-  // Whether the trophy can change from what's showing into st without burning away. "reform" always plays fresh.
-  const canMorph = (st: Stop) => {
+  // Whether the trophy can change from what's showing into the next section's animation without burning away.
+  const canMorph = () => {
     const from = cur.stop;
-    if (!from || cur.away > 0 || cur.reveal < 1 || st.style === 'reform') return false;
+    if (!from || cur.away > 0 || cur.reveal < 1) return false;
     return startsWhole(from.style) || cur.pose >= 1;
   };
 
@@ -556,14 +556,17 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
       cur.reveal = calm ? 1 : Math.min(1, cur.reveal + dt / REVEAL_SECONDS);
       if (calm) cur.pose = 1;
       else if (cur.reveal >= POSE_AFTER[style]) cur.pose = Math.min(1, cur.pose + dt / STOPS[style].seconds);
-    } else if (want && canMorph(want)) {
+    } else if (want && canMorph()) {
       // Change in place: play back to the whole trophy, then hand over (the next one glides over as it plays).
       const { style } = cur.stop;
+      // Into "reform": glide over while the pieces fly back together, so they lock as it lands.
+      if (want.style === 'reform') glide(spot(want));
       if (startsWhole(style) && cur.pose > 0 && !calm) cur.pose = Math.max(0, cur.pose - dt / (STOPS[style].seconds * 0.6));
       else {
         cur.stop = want;
         cur.pose = startsWhole(want.style) ? 0 : 1; // back to "assemble": shown whole, no replay
-        cur.locked = true;
+        // "reform" skips its rise (it's whole already) but still gets its lock: the flare and burst of embers.
+        cur.locked = want.style !== 'reform' || calm;
       }
     } else {
       // Burn away, then the next one starts fresh.

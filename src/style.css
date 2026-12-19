@@ -11,6 +11,9 @@
 * { box-sizing: border-box; }
 html { overflow-x: clip; }
 body { margin: 0; background: #000; color: #fff; font: 16px/1.6 Barlow, sans-serif; } /* body text: Barlow, a clean sports-broadcast sans */
+/* The hero's blue glow (.stage), again along the bottom of the page: one screen tall, pinned to the page's end. On the
+   page background so it sits behind the trophy, as in the hero. */
+body { background: radial-gradient(ellipse 75% 45% at 50% 108%, rgb(0 68 255 / .6), transparent 70%) 50% 100% / 100% 100vh no-repeat, #000; }
 main, footer { overflow-x: clip; }
 h1, h2, .brand { font-family: Antonio, sans-serif; font-weight: 700; }
 a { color: inherit; text-decoration: none; }
