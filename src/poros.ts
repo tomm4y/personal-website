@@ -165,7 +165,7 @@ export function mountPoros(): () => void {
   const canvas = renderer.domElement;
   canvas.className = 'fx-layer';
   canvas.setAttribute('aria-hidden', 'true');
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(devicePixelRatio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   document.body.append(canvas);
 

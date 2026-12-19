@@ -296,28 +296,12 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
   let spin = 0;
   let last = 0;
 
-  // If frames run slow (a weak GPU), render at a slightly lower resolution; fast devices stay at full sharpness.
-  const maxRatio = Math.min(devicePixelRatio, 2);
-  let ratio = maxRatio, slow = 0, frames = 0;
-  const adapt = (dt: number) => {
-    // Skip the intro (its own shader is busy), pauses and tab switches.
-    if (hero.reveal < 1 || dt > 0.05 || document.hidden) return;
-    frames++;
-    if (dt > 1 / 45) slow++;
-    if (frames < 90) return;
-    if (slow > 45 && ratio > 1) {
-      ratio = Math.max(1, ratio - 0.25);
-      renderer.setPixelRatio(ratio);
-      renderer.setSize(view.w, view.h, false);
-      embers.points.material.uniforms.uPx.value = (view.h * ratio) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-    }
-    frames = slow = 0;
-  };
+  // Always full sharpness at the screen's own pixel ratio (phones included); no dropping resolution on slow frames.
+  const ratio = devicePixelRatio;
 
   const render = (time: number) => {
     const dt = Math.min((time - last) / 1000, 0.1);
     last = time;
-    adapt(dt);
     const { w, h } = view;
 
     // Size: the cup fills the lower screen on wide screens; the whole trophy fits on narrow ones.

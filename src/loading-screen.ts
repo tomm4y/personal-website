@@ -116,7 +116,7 @@ export function playLoadingScreen(lockup: HTMLElement, onFade?: () => void): Pro
     } catch {
       return fade();
     }
-    const vw = document.documentElement.clientWidth, vh = innerHeight, dpr = Math.min(devicePixelRatio, 1.5);
+    const vw = document.documentElement.clientWidth, vh = innerHeight, dpr = devicePixelRatio; // full sharpness, phones included
     renderer.setPixelRatio(dpr);
     renderer.setSize(innerWidth, vh, false);
     loader.append(renderer.domElement);
@@ -129,7 +129,7 @@ export function playLoadingScreen(lockup: HTMLElement, onFade?: () => void): Pro
     const top = end.y;
 
     // Drawn sharp enough for the biggest zoom, within texture limits.
-    const k = Math.min(big * dpr, renderer.capabilities.maxTextureSize / w, 4096 / w);
+    const k = Math.min(big * dpr, renderer.capabilities.maxTextureSize / w);
     const mask = drawWordmark(lockup, k);
     const bevel = 400 * 0.035 * k;
     const blur = document.createElement('canvas');

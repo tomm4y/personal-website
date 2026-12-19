@@ -15,7 +15,7 @@ let last = 0;
 
 function fit() {
   if (!canvas || !ctx) return;
-  const dpr = Math.min(devicePixelRatio, 2);
+  const dpr = devicePixelRatio;
   canvas.width = canvas.clientWidth * dpr;
   canvas.height = canvas.clientHeight * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
