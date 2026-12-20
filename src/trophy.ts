@@ -502,7 +502,8 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
   let filter = '';
 
   // Always full sharpness at the screen's own pixel ratio (phones included); no dropping resolution on slow frames.
-  const ratio = devicePixelRatio;
+  // Read again on every resize: browser zoom changes it (zoomed out to 33% it's a third), and a stale one renders
+  // the canvas far bigger than the screen can show.
 
   const render = (time: number) => {
     const dt = Math.min((time - last) / 1000, 0.1);
@@ -711,7 +712,7 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
     if (!w || !h) return;
     view.w = w;
     view.h = h;
-    renderer.setPixelRatio(ratio);
+    renderer.setPixelRatio(devicePixelRatio);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();

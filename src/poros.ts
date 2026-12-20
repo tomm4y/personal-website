@@ -684,6 +684,7 @@ export function mountPoros(): () => void {
   const resize = () => {
     view.w = canvas.clientWidth;
     view.h = canvas.clientHeight;
+    renderer.setPixelRatio(devicePixelRatio); // browser zoom changes it
     renderer.setSize(view.w, view.h, false);
     camera.right = view.w;
     camera.bottom = -view.h;
