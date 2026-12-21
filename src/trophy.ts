@@ -25,15 +25,15 @@ const SPIN_SPEED = 0.6;
 // seconds is how long each animation plays; blur is in px (0 = sharp).
 type StopStyle = 'assemble' | 'explode' | 'orbit' | 'reform';
 const STOPS: Record<StopStyle, { seconds: number; enterAt: number; backAt: number; blur: number; middle?: boolean }> = {
-  assemble: { seconds: 2, enterAt: 0.15, backAt: 0.3, blur: 8 }, // enterAt waits for the video band to leave the screen
+  assemble: { seconds: 1.1, enterAt: 0.15, backAt: 0.3, blur: 8 }, // enterAt waits for the video band to leave the screen
   explode: { seconds: 0.9, enterAt: 0.45, backAt: 0.6, blur: 8, middle: true },
   orbit: { seconds: 1.2, enterAt: 0.45, backAt: 0.6, blur: 8, middle: true },
   reform: { seconds: 1.8, enterAt: 0.8, backAt: 0.95, blur: 8 },
 };
 const STYLES = Object.keys(STOPS) as StopStyle[];
 // How much of the bottom-up burn-in plays before the animation starts ("reform" has no burn-in).
-const POSE_AFTER: Record<StopStyle, number> = { assemble: 0.25, explode: 0.35, orbit: 0.45, reform: 0 };
-const REVEAL_SECONDS = 1.4; // the bottom-up burn-in
+const POSE_AFTER: Record<StopStyle, number> = { assemble: 0.1, explode: 0.35, orbit: 0.45, reform: 0 };
+const REVEAL_SECONDS: Record<StopStyle, number> = { assemble: 0.6, explode: 1.4, orbit: 1.4, reform: 1.4 }; // the bottom-up burn-in
 const EXPLODE_OUT = 2.2; // Projects' exploded view (see "apart" in collectParts)
 const EXPLODE_UP = 0.4;
 const LEAVE_AT = 0.3;
@@ -554,7 +554,7 @@ export function mountTrophy(mount: HTMLElement, initial: TrophyName): Trophy {
       const { style } = cur.stop;
       cur.away = calm ? 0 : Math.max(0, cur.away - dt / LEAVE_SECONDS);
       glide(spot(cur.stop));
-      cur.reveal = calm ? 1 : Math.min(1, cur.reveal + dt / REVEAL_SECONDS);
+      cur.reveal = calm ? 1 : Math.min(1, cur.reveal + dt / REVEAL_SECONDS[style]);
       if (calm) cur.pose = 1;
       else if (cur.reveal >= POSE_AFTER[style]) cur.pose = Math.min(1, cur.pose + dt / STOPS[style].seconds);
     } else if (want && canMorph()) {
